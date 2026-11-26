@@ -10,8 +10,9 @@ import Micro from "../Micro";
 import { ajouterTexte } from "../../lib/enregistreur";
 import { appelApi } from "../../lib/jeton";
 import { CATEGORIES as CATS } from "../../lib/categories";
+import { useTaux, deviseDeLEtape, lireMontant, DEVISES, CODES } from "../../lib/devises";
+import { useCalendrier } from "../EtapesProvider";
 
-const FALLBACK_RATE = 19.5; // 1 € ≈ X MXN, repli hors-ligne
 
 // Le jeton vient du cache d'AuthProvider : plus de getSession() par requête,
 // et un délai maximal, pour qu'un appel finisse toujours — réponse ou erreur.
@@ -194,54 +195,46 @@ function DepenseRapide({ jour, onFait }) {
 }
 
 /* ---------- Conversion : intégrée, pas un lien vers une autre page ---------- */
+// La monnaie suit l'étape (pesos, dollars du Belize, quetzals, dollars US) ;
+// le menu permet d'en changer un jour de frontière.
 function Convertisseur() {
-  const [rate, setRate] = useState(FALLBACK_RATE);
-  const [live, setLive] = useState(false);
-  const [mxn, setMxn] = useState("");
+  const { stageForDate } = useCalendrier();
+  const parDefaut = deviseDeLEtape(stageForDate(todayLocal()));
+  const [code, setCode] = useState(parDefaut);
+  const { taux, connu, etat } = useTaux();
+  const [local, setLocal] = useState("");
   const [euro, setEuro] = useState("");
+  const [dernier, setDernier] = useState("local");
+  const rate = taux(code);
 
+  // Taux arrivé ou monnaie changée : on recalcule l'autre champ à partir de
+  // celui qu'on a saisi.
   useEffect(() => {
-    let annule = false;
-    (async () => {
-      try {
-        const r = await fetch("https://api.frankfurter.app/latest?from=EUR&to=MXN");
-        const d = await r.json();
-        const rt = d.rates?.MXN;
-        if (rt && !annule) {
-          setRate(rt);
-          setLive(true);
-          try { localStorage.setItem("carnet-rate", JSON.stringify({ rt, date: d.date })); } catch {}
-        }
-      } catch {
-        // Hors ligne : on reprend le dernier taux connu plutôt que le repli figé.
-        try {
-          const saved = JSON.parse(localStorage.getItem("carnet-rate") || "null");
-          if (saved?.rt && !annule) setRate(saved.rt);
-        } catch {}
-      }
-    })();
-    return () => { annule = true; };
-  }, []);
+    if (dernier === "local") { const n = lireMontant(local); setEuro(n == null ? "" : (n / rate).toFixed(2)); }
+    else { const n = lireMontant(euro); setLocal(n == null ? "" : (n * rate).toFixed(2)); }
+  }, [rate]); // eslint-disable-line
 
-  const majMxn = (v) => {
-    setMxn(v);
-    setEuro(v === "" || isNaN(Number(v.replace(",", "."))) ? "" : (Number(v.replace(",", ".")) / rate).toFixed(2));
+  const majLocal = (v) => {
+    setDernier("local"); setLocal(v);
+    const n = lireMontant(v); setEuro(n == null ? "" : (n / rate).toFixed(2));
   };
   const majEuro = (v) => {
-    setEuro(v);
-    setMxn(v === "" || isNaN(Number(v.replace(",", "."))) ? "" : (Number(v.replace(",", ".")) * rate).toFixed(2));
+    setDernier("euro"); setEuro(v);
+    const n = lireMontant(v); setLocal(n == null ? "" : (n * rate).toFixed(2));
   };
 
   return (
     <section className="ac-part">
       <div className="ac-bloc-tete">
         <h2>Convertir</h2>
-        <span className="ac-taux">1 € = {rate.toFixed(2)} MXN{live ? "" : " (dernier connu)"}</span>
+        <span className="ac-taux">1 € = {rate.toFixed(2)} {code}{etat === "direct" && connu(code) ? "" : connu(code) ? " (dernier connu)" : " (estimé)"}</span>
       </div>
       <div className="ac-change">
         <label>
-          <span>Pesos</span>
-          <input className="input" type="text" inputMode="decimal" placeholder="0" value={mxn} onChange={(e) => majMxn(e.target.value)} />
+          <select className="ac-devise" value={code} onChange={(e) => setCode(e.target.value)} aria-label="Monnaie locale">
+            {CODES.map((c) => <option key={c} value={c}>{DEVISES[c].nom}</option>)}
+          </select>
+          <input className="input" type="text" inputMode="decimal" placeholder="0" value={local} onChange={(e) => majLocal(e.target.value)} />
         </label>
         <span className="ac-egal">=</span>
         <label>
