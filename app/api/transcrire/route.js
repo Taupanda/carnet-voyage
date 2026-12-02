@@ -27,15 +27,26 @@ async function indicesDuVoyage(db) {
   ];
 }
 
-async function urlDeDepot(db, chemin) {
-  let r = await db.storage.from(BUCKET).createSignedUploadUrl(chemin);
-  // Premier enregistrement long : le compartiment n'existe pas encore.
-  if (r.error && /not found/i.test(r.error.message || "")) {
+// Le compartiment est créé au premier long enregistrement. On vérifie qu'il
+// existe AVANT de demander l'adresse de dépôt : sans lui, Supabase ne répond
+// pas « bucket not found » mais « The related resource does not exist », que
+// l'ancien test ne reconnaissait pas — le compartiment n'était jamais créé.
+let compartimentPret = false;
+async function preparerCompartiment(db) {
+  if (compartimentPret) return null;
+  const { error } = await db.storage.getBucket(BUCKET);
+  if (error) {
     const c = await db.storage.createBucket(BUCKET, { public: false, fileSizeLimit: TAILLE_MAX });
-    if (c.error && !/already exists/i.test(c.error.message || "")) return { error: c.error };
-    r = await db.storage.from(BUCKET).createSignedUploadUrl(chemin);
+    if (c.error && !/already exists|duplicate/i.test(c.error.message || "")) return c.error;
   }
-  return r;
+  compartimentPret = true;
+  return null;
+}
+
+async function urlDeDepot(db, chemin) {
+  const e = await preparerCompartiment(db);
+  if (e) return { error: { message: `compartiment « ${BUCKET} » impossible à créer (${e.message})` } };
+  return db.storage.from(BUCKET).createSignedUploadUrl(chemin);
 }
 
 function reponseErreur(e) {
@@ -71,7 +82,7 @@ export async function POST(request) {
     if (Number(body.depot.taille) > TAILLE_MAX) return NextResponse.json({ error: "enregistrement trop long" }, { status: 413 });
     const chemin = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
     const { data, error } = await urlDeDepot(db, chemin);
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    if (error) return NextResponse.json({ error: `dépôt du son : ${error.message}` }, { status: 500 });
     return NextResponse.json({ chemin, url: data.signedUrl });
   }
 
@@ -80,7 +91,7 @@ export async function POST(request) {
     const chemin = body.chemin;
     if (!/^[0-9]+-[a-z0-9]+\.[a-z0-9]+$/.test(chemin)) return NextResponse.json({ error: "chemin invalide" }, { status: 400 });
     const { data, error } = await db.storage.from(BUCKET).download(chemin);
-    if (error || !data) return NextResponse.json({ error: error?.message || "enregistrement introuvable" }, { status: 404 });
+    if (error || !data) return NextResponse.json({ error: `lecture du son déposé : ${error?.message || "introuvable"}` }, { status: 404 });
     try {
       // Le type du fichier téléchargé n'est pas toujours conservé : l'extension
       // du chemin, choisie par nous, fait foi.
