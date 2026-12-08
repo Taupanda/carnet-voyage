@@ -20,8 +20,8 @@ export default function RencontresManager({ onClose }) {
   }
   useEffect(() => { load(); }, []);
 
-  async function uploadPhoto(e) {
-    const file = e.target.files?.[0];
+  // Reçoit la photo déjà recadrée par le formulaire.
+  async function uploadPhoto(file) {
     if (!file) return;
     setBusy(true);
     setErr(null);

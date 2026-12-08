@@ -31,8 +31,8 @@ export default function Rencontres() {
   }, [adminView]);
   useEffect(() => { charger(); }, [charger]);
 
-  async function envoyerPhoto(e) {
-    const file = e.target.files?.[0];
+  // Reçoit la photo déjà recadrée par le formulaire.
+  async function envoyerPhoto(file) {
     if (!file) return;
     setBusy(true); setErr(null);
     try {
