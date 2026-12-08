@@ -17,7 +17,7 @@ export const RENCONTRE_VIDE = {
 //
 // Toute photo passe par le recadrage avant l'envoi, et une photo déjà
 // enregistrée peut être recadrée à nouveau. onEnvoyerPhoto(fichier) reçoit le
-// JPEG carré.
+// JPEG en 4:3.
 export default function RencontreForm({ valeur, onChange, onEnvoyerPhoto, onEnregistrer, onAnnuler, busy, err }) {
   const maj = (champ) => (e) => onChange({ ...valeur, [champ]: e.target.value });
   const [aRecadrer, setARecadrer] = useState(null); // File ou URL
@@ -32,7 +32,7 @@ export default function RencontreForm({ valeur, onChange, onEnvoyerPhoto, onEnre
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
         {valeur.photo_url ? (
-          <img src={valeur.photo_url} alt="" style={{ width: 64, height: 64, borderRadius: "50%", objectFit: "cover" }} />
+          <img src={valeur.photo_url} alt="" style={{ width: 96, height: 72, borderRadius: 10, objectFit: "cover" }} />
         ) : (
           <span className="avatar avatar-fallback" style={{ width: 64, height: 64, fontSize: 26 }}>
             {(valeur.prenom || "?")[0]?.toUpperCase()}
