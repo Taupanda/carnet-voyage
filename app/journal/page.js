@@ -15,6 +15,7 @@ import RencontresManager from "./RencontresManager";
 import PhotoPicker, { AstucePartage } from "./PhotoPicker";
 import Saisie from "./Saisie";
 import { appelApi } from "../../lib/jeton";
+import { nuitPrecedente } from "../../lib/hebergements";
 import { sauverConversation, effacerConversation, conversationsEnCours, apercuConversation } from "../../lib/brouillonJournal";
 
 const KIFF = ["😑", "🙂", "😊", "🤩", "🥳"];
@@ -228,7 +229,7 @@ export default function Journal() {
     setNoteEnergie(3);
     setNoteSociale(3);
     setNoteAventure(3);
-    setHebergement("");
+    setHebergement(nuitPrecedente(entries, date)?.hebergement || "");
     setKmMarche(""); setTrajets([]); setEstimation(0);
     setPhotoPrincipale(null);
     setReflexionPrivee(false);
@@ -295,7 +296,7 @@ export default function Journal() {
       setNoteEnergie(existing.note_energie ?? 3);
       setNoteSociale(existing.note_sociale ?? 3);
       setNoteAventure(existing.note_aventure ?? 3);
-      setHebergement(existing.hebergement || "");
+      setHebergement(existing.hebergement || nuitPrecedente(entries, d)?.hebergement || "");
       setKmMarche(existing.km_marche == null ? "" : String(existing.km_marche));
       setTrajets(normaliseTrajets(existing.trajets).map((t) => ({ mode: t.mode, km: String(t.km) })));
       // Le post existe déjà : ses coordonnées permettent de proposer
@@ -324,7 +325,9 @@ export default function Journal() {
       setMessages([]);
       setPhotos(avecPartage([]));
       setNoteHumeur(3); setNoteEnergie(3); setNoteSociale(3); setNoteAventure(3);
-      setHebergement(""); setKmMarche(""); setTrajets([]); setPhotoPrincipale(null); setReflexionPrivee(false);
+      // On dort souvent plusieurs nuits au même endroit : la nuit précédente
+      // est proposée, à corriger si on a changé d'endroit.
+      setHebergement(nuitPrecedente(entries, d)?.hebergement || ""); setKmMarche(""); setTrajets([]); setPhotoPrincipale(null); setReflexionPrivee(false);
       setLinkedRencontres([]); setPost(null);
       setPhase("choose");
     }
@@ -813,6 +816,9 @@ export default function Journal() {
           <div>
             <label className="lbl">🛏️ Où as-tu dormi ?</label>
             <input className="input" value={hebergement} onChange={(e) => setHebergement(e.target.value)} placeholder="Nom de l'hôtel, hostel, Airbnb…" />
+            {hebergement && hebergement === nuitPrecedente(entries, date)?.hebergement && !entries.find((e) => e.date === date)?.hebergement && (
+              <p style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 6 }}>Repris de la nuit précédente — corrige si tu as changé d'endroit.</p>
+            )}
           </div>
 
           <DistanceJour

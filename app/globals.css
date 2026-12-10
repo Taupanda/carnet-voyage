@@ -1422,3 +1422,15 @@ input, textarea, button, select { font-family: inherit; font-size: inherit; }
 .recadreur-zoom { width: 100%; accent-color: var(--accent); }
 .recadreur-actions { display: flex; gap: 8px; width: 100%; }
 .recadreur-actions > * { flex: 1; }
+
+/* Qualité : compléter les nuits sans hébergement. */
+.nuits { border: 1px solid var(--accent); border-radius: 12px; background: var(--card); margin-bottom: 14px; overflow: hidden; }
+.nuits-tete { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 12px 14px; border: 0; background: none; cursor: pointer; font-size: 14px; color: var(--ink); }
+.nuits-action { color: var(--accent); font-weight: 700; font-size: 13px; }
+.nuits-msg { margin: 0 14px 10px; font-size: 13px; color: var(--muted); }
+.nuits-corps { padding: 0 14px 14px; }
+.nuits-ligne { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.nuits-ligne.off { opacity: 0.55; }
+.nuits-date { font-size: 13px; font-weight: 600; color: var(--ink2); }
+.nuits-valeur { grid-column: 2; padding: 7px 10px; font-size: 14px; }
+.nuits-raison { grid-column: 2; font-size: 11.5px; color: var(--accent); }

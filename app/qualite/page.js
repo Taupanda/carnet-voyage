@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import AdminGate from "../AdminGate";
 import { appelApi } from "../../lib/jeton";
+import Nuits from "./Nuits";
 
 // Le contrôle qualité du carnet : ce qui manque ou cloche, avec un lien vers
 // chaque journée à corriger. À passer avant d'imprimer le livre.
@@ -57,6 +58,8 @@ function QualiteBody() {
           <div className="qa-conseil"><b>{s.conseils}</b><span>à vérifier</span></div>
         </div>
       )}
+
+      {r && <Nuits onFait={charger} />}
 
       {aVoir.map((c) => (
         <section key={c.id} className={`qa-controle qa-${c.gravite}`}>
