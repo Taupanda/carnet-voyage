@@ -14,8 +14,10 @@ import { dayNumberOf, todayLocal, afficheJour, decoupeAnecdotes, colleAnecdotes,
 import RencontresManager from "./RencontresManager";
 import PhotoPicker, { AstucePartage } from "./PhotoPicker";
 import Saisie from "./Saisie";
+import PanneauRecit from "./PanneauRecit";
 import { appelApi } from "../../lib/jeton";
 import { nuitPrecedente } from "../../lib/hebergements";
+import { FORMAT_RECIT, texteDeLEntretien, MAX_BLOCS_RECIT } from "../../lib/recit";
 import { sauverConversation, effacerConversation, conversationsEnCours, apercuConversation } from "../../lib/brouillonJournal";
 
 const KIFF = ["😑", "🙂", "😊", "🤩", "🥳"];
@@ -71,6 +73,9 @@ export default function Journal() {
   const [photoPrincipale, setPhotoPrincipale] = useState(null);
   const [reflexionPrivee, setReflexionPrivee] = useState(false);
   const [post, setPost] = useState(null);
+  // Ses propres mots, gardés avec le post : de quoi refaire un récit complet
+  // même après l'enregistrement, quand la conversation a été effacée.
+  const [entretienSauve, setEntretienSauve] = useState(null);
   const [error, setError] = useState(null);
   const [saisieMode, setSaisieMode] = useState("ia"); // "ia" | "manuel"
   const [inbox, setInbox] = useState([]);
@@ -316,7 +321,13 @@ export default function Journal() {
         anecdote: existing.anecdote,
         adresse: existing.adresse,
         reflexion: existing.reflexion,
+        format: existing.format,
       });
+      setEntretienSauve(null);
+      api(`/api/entretien?date=${d}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((x) => x?.messages?.length && setEntretienSauve(x.messages))
+        .catch(() => {});
       setPhase("summary");
     } else {
       // nouvelle journée : on réinitialise et on demande le mode de saisie
@@ -328,7 +339,7 @@ export default function Journal() {
       // On dort souvent plusieurs nuits au même endroit : la nuit précédente
       // est proposée, à corriger si on a changé d'endroit.
       setHebergement(nuitPrecedente(entries, d)?.hebergement || ""); setKmMarche(""); setTrajets([]); setPhotoPrincipale(null); setReflexionPrivee(false);
-      setLinkedRencontres([]); setPost(null);
+      setLinkedRencontres([]); setPost(null); setEntretienSauve(null);
       setPhase("choose");
     }
   }
@@ -421,6 +432,43 @@ export default function Journal() {
     }
   }
 
+  // Le format « récit complet » : tout son texte, rangé en paragraphes, au
+  // lieu d'une ouverture résumée et de moments condensés. Ressentis, distance,
+  // photos et rencontres ne bougent pas ; anecdotes, bonne adresse et « ce que
+  // je garde » ne sont remplacés que si le récit en apporte.
+  async function genererRecit(texte) {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api("/api/format", {
+        method: "POST",
+        body: JSON.stringify({ mode: "recit", texte, date, history: messages.length ? messages : entretienSauve || [] }),
+        timeout: 290000,
+      });
+      if (!res.ok) throw new Error(await motifEchec(res));
+      const g = await res.json();
+      setPost((p) => ({
+        ...(p || {}),
+        titre: g.titre || p?.titre || "",
+        lieux: g.lieux?.length ? g.lieux : p?.lieux || [],
+        coords: p?.coords || g.coords || null,
+        ouverture: "",
+        recit: g.recit,
+        anecdote: g.anecdote || p?.anecdote || "",
+        adresse: g.adresse || p?.adresse || "",
+        reflexion: g.reflexion || p?.reflexion || "",
+        format: FORMAT_RECIT,
+      }));
+      if (!post?.coords && g.coords) setEstimation(estimationKm(g.coords) ?? 0);
+      if (g.avertissement) setError(g.avertissement);
+      setPhase("summary");
+    } catch (e) {
+      setError(`Impossible de mettre en forme le récit — ${motifLisible(e)}. Ton texte est gardé : réessaie.`);
+    } finally {
+      setLoading(false);
+    }
+  }
+
   // « 12,5 » comme « 12.5 », et rien plutôt qu'un NaN silencieux.
   function kmNombre(saisie) {
     const t = String(saisie ?? "").trim().replace(",", ".");
@@ -469,6 +517,8 @@ export default function Journal() {
       photos,
       raw_extracted: extracted,
       status,
+      // Récit complet ou post habituel.
+      ...(post.format !== undefined ? { format: post.format || null } : {}),
     };
     // météo automatique à partir des coordonnées du lieu
     if (post.coords?.lat) {
@@ -478,9 +528,25 @@ export default function Journal() {
       } catch {}
     }
     try {
-      const res = await api("/api/entries", { method: "POST", body: JSON.stringify(entry) });
-      if (!res.ok) throw new Error((await res.json()).error);
+      let res = await api("/api/entries", { method: "POST", body: JSON.stringify(entry) });
+      let avertir = null;
+      if (!res.ok) {
+        const motif = (await res.json().catch(() => ({}))).error || "";
+        // Colonne du récit complet pas encore créée dans Supabase : le post
+        // s'enregistre quand même, sans elle, plutôt que d'échouer.
+        if (!/format/i.test(motif) || !("format" in entry)) throw new Error(motif);
+        delete entry.format;
+        res = await api("/api/entries", { method: "POST", body: JSON.stringify(entry) });
+        if (!res.ok) throw new Error((await res.json()).error);
+        avertir = "Post enregistré, mais sans le format « récit complet » : exécute la migration Supabase du récit (colonne format, table entretiens).";
+      }
       const saved = await res.json();
+      if (avertir) alert(avertir);
+      // La conversation du soir, gardée à part (jamais publique) : de quoi
+      // refaire un récit complet plus tard. Sans effet si elle est vide.
+      if (messages.some((m) => m.role === "user")) {
+        api("/api/entretien", { method: "POST", body: JSON.stringify({ date, messages }) }).catch(() => {});
+      }
       // enregistrer les liaisons rencontres
       try {
         await api("/api/entry-rencontres", {
@@ -600,7 +666,7 @@ export default function Journal() {
       <header style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 16px", borderBottom: "1px solid var(--line)", background: "var(--bg2)" }}>
         <Link href="/atelier" className="mono" style={{ fontSize: 13, color: "var(--muted)", textDecoration: "none" }}>← Menu</Link>
         <div style={{ marginLeft: "auto", textAlign: "right" }}>
-          <div className="serif" style={{ fontSize: 14 }}>Jour {dNum >= 0 ? dNum : "—"}</div>
+          <div className="serif" style={{ fontSize: 14 }}>Jour {dNum >= 0 ? afficheJour(dNum) : "—"}</div>
           <div style={{ fontSize: 11.5, color: "var(--muted)", textTransform: "capitalize" }}>
             {new Date(date + "T00:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" })}
           </div>
@@ -920,6 +986,14 @@ export default function Journal() {
               {loading ? "Mise en forme…" : saisieMode === "manuel" ? "Rédiger le post →" : "Voir mon post"}
             </button>
           )}
+          {saisieMode === "ia" && (
+            <PanneauRecit
+              source={texteDeLEntretien(messages.length ? messages : entretienSauve)}
+              dejaUnPost={!!post}
+              loading={loading}
+              onGenerer={genererRecit}
+            />
+          )}
         </div>
       )}
 
@@ -937,6 +1011,13 @@ export default function Journal() {
               <ul>{notesJour.map((n) => <li key={n.id}>{n.texte}</li>)}</ul>
             </details>
           )}
+          <PanneauRecit
+            source={texteDeLEntretien(messages.length ? messages : entretienSauve)}
+            dejaUnPost
+            actif={post.format === FORMAT_RECIT}
+            loading={loading}
+            onGenerer={genererRecit}
+          />
           <EditablePost post={post} setPost={setPost} photos={photos} notes={{ h: noteHumeur, e: noteEnergie, s: noteSociale, a: noteAventure }} dayNum={dNum} distance={{ marche: kmMarche, setMarche: setKmMarche, trajets, setTrajets, estimation }} photoPrincipale={photoPrincipale} setPhotoPrincipale={setPhotoPrincipale} onAjouterPhotos={handlePhotos} onRetirerPhoto={retirerPhoto} envoiPhotos={envoiPhotos} reflexionPrivee={reflexionPrivee} setReflexionPrivee={setReflexionPrivee} />
           {error && <p className="error">{error}</p>}
           <div style={{ display: "flex", gap: 10 }}>
@@ -1124,6 +1205,46 @@ function EditablePost({ post, setPost, photos, notes, dayNum, distance, photoPri
       </div>
 
       <div className="post-col-recit">
+      {post.format === FORMAT_RECIT ? (
+        <div className="section">
+          <div className="section-head" style={{ display: "flex", alignItems: "center" }}>
+            Le récit complet
+            <button
+              type="button"
+              className="link-btn"
+              style={{ marginLeft: "auto", fontSize: 12 }}
+              onClick={() => window.confirm("Repasser au format habituel (ouverture + moments) ? Le texte est gardé tel quel, à toi de le raccourcir.") && upd("format", null)}
+            >
+              format habituel
+            </button>
+          </div>
+          <p style={{ fontSize: 12.5, color: "var(--muted)", margin: "0 0 8px" }}>
+            Un bloc par temps fort ; une ligne vide sépare deux paragraphes. L'intertitre est facultatif.
+          </p>
+          {recit.map((item, i) => (
+            <div key={i} className="recit-bloc">
+              <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                <input className="input" style={{ fontWeight: 600, flex: 1, fontSize: 13.5 }} value={item.activite || ""} onChange={(e) => updRecit(i, "activite", e.target.value)} placeholder="Intertitre (facultatif)" />
+                {recit.length > 1 && (
+                  <span className="moment-ordre">
+                    <button onClick={() => moveRecit(i, -1)} disabled={i === 0} aria-label={`Monter le bloc ${i + 1}`} title="Monter">↑</button>
+                    <button onClick={() => moveRecit(i, 1)} disabled={i === recit.length - 1} aria-label={`Descendre le bloc ${i + 1}`} title="Descendre">↓</button>
+                  </span>
+                )}
+                {recit.length > 1 && <button className="cmt-del" onClick={() => window.confirm("Retirer ce bloc du récit ?") && delRecit(i)} aria-label={`Retirer le bloc ${i + 1}`}>✕</button>}
+              </div>
+              <textarea
+                className="input"
+                style={{ fontSize: 14, lineHeight: 1.55, resize: "vertical" }}
+                rows={Math.max(4, Math.ceil((item.detail || "").length / 42) + (item.detail || "").split("\n").length)}
+                value={item.detail || ""}
+                onChange={(e) => updRecit(i, "detail", e.target.value)}
+              />
+            </div>
+          ))}
+          {recit.length < MAX_BLOCS_RECIT && <button className="btn-secondary" style={{ padding: "8px 14px", fontSize: 13 }} onClick={addRecit}>+ Ajouter un bloc</button>}
+        </div>
+      ) : (<>
       <div className="section">
         <div className="section-head">Ouverture — le fil de la journée</div>
         {ta("ouverture", post.ouverture)}
@@ -1150,6 +1271,8 @@ function EditablePost({ post, setPost, photos, notes, dayNum, distance, photoPri
         {recit.length < MAX_MOMENTS && <button className="btn-secondary" style={{ padding: "8px 14px", fontSize: 13 }} onClick={addRecit}>+ Ajouter un moment</button>}
       </div>
 
+
+      </>)}
 
       <div className="section box-anecdote">
         <div className="section-head">

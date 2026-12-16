@@ -1434,3 +1434,21 @@ input, textarea, button, select { font-family: inherit; font-size: inherit; }
 .nuits-date { font-size: 13px; font-weight: 600; color: var(--ink2); }
 .nuits-valeur { grid-column: 2; padding: 7px 10px; font-size: 14px; }
 .nuits-raison { grid-column: 2; font-size: 11.5px; color: var(--accent); }
+
+/* Récit complet : tout le texte de l'auteur, en paragraphes, intertitres discrets. */
+.recit-complet { margin-top: 16px; }
+.recit-complet section + section { margin-top: 14px; }
+.recit-complet p { font-size: 15px; line-height: 1.75; color: var(--ink); margin: 0 0 0.85em; }
+.recit-intertitre { font-family: var(--police); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--stage); margin: 0 0 6px; }
+.texte-corps .recit-intertitre { font-size: 0.82em; margin-top: 1.1em; }
+.texte-corps .recit-para { color: #3B342C; text-align: justify; hyphens: auto; }
+.texte-corps .recit-para + .recit-para { margin-top: 0.55em; }
+/* Journal : le panneau « récit complet » et ses blocs. */
+.recit-panneau { border: 1px dashed var(--line2); border-radius: 12px; background: var(--card); margin: 10px 0; }
+.recit-panneau.ouvert { border-style: solid; border-color: var(--accent); }
+.recit-panneau-tete { display: flex; justify-content: space-between; width: 100%; padding: 11px 14px; border: 0; background: none; cursor: pointer; font-size: 14px; font-weight: 600; color: var(--ink); text-align: left; }
+.recit-panneau-corps { padding: 0 14px 14px; display: flex; flex-direction: column; gap: 10px; }
+.recit-panneau-corps p { margin: 0; font-size: 13px; color: var(--ink2); line-height: 1.5; }
+.recit-panneau-corps textarea { font-size: 14px; line-height: 1.55; resize: vertical; }
+.recit-panneau-pied { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12.5px; color: var(--muted); }
+.recit-bloc { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }

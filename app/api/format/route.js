@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { callClaude, checkAdmin, extractJson } from "../../../lib/server";
 import { MAX_MOMENTS } from "../../../lib/stages";
+import { nettoyerRecit, nombreDeMots, texteDeLEntretien } from "../../../lib/recit";
 
 // Une très longue journée peut demander plus d'une minute de rédaction. 300 s
 // est le plafond des fonctions Vercel (Fluid Compute), offre gratuite comprise.
@@ -10,7 +11,9 @@ export async function POST(request) {
   if (!(await checkAdmin(request))) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
-  const { extracted, date, notes, history } = await request.json();
+  const corps = await request.json();
+  if (corps.mode === "recit") return recitComplet(corps);
+  const { extracted, date, notes, history } = corps;
 
   const system = `Tu transformes ce qu'un voyageur vient de raconter en une page de carnet de bord, en français.
 
@@ -127,6 +130,75 @@ Pour coords, donne les coordonnées approximatives du lieu principal mentionné 
       delete parsed.anecdotes;
     }
     return NextResponse.json(parsed);
+  } catch (e) {
+    return NextResponse.json({ error: e.message }, { status: 500 });
+  }
+}
+
+// ---------- Format « récit complet » ----------
+//
+// Pour les journées où il a pris le temps de tout raconter : son texte reste
+// entier. On le range en paragraphes par temps forts et on corrige la langue,
+// rien d'autre — pas de résumé, pas d'ouverture, pas de détail retiré.
+
+const SYSTEME_RECIT = `Tu mets en forme le récit complet qu'un voyageur a écrit (ou dicté) sur sa journée de voyage, pour son carnet de bord en français.
+
+CE QUE TU FAIS
+- Tu gardes TOUT : chaque fait, chaque détail, chaque nom, chaque chiffre, chaque sensation, chaque digression, chaque blague. Le texte final a pratiquement la même longueur que le sien. Ce n'est PAS une synthèse : tu ne résumes rien, tu ne fusionnes pas deux passages en un, tu ne laisses rien tomber parce que ça te semble secondaire.
+- Tu le ranges en paragraphes, un par temps fort de la journée, dans l'ordre où il les a vécus. S'il a raconté dans le désordre, remets dans l'ordre chronologique sans rien perdre.
+- Tu corriges l'orthographe, la grammaire, la syntaxe et la ponctuation, et les maladresses de l'oral : mots d'hésitation, répétitions involontaires, phrases restées en suspens, mots manifestement mal transcrits par la dictée (noms de lieux, de plats, de personnes) que tu rétablis d'après le contexte.
+- Tu ne touches PAS au ton : il parle à la première personne (« je », masculin), avec ses mots, ses expressions, son humour, son niveau de langue — familier s'il est familier. Tu ne remplaces jamais un mot par un synonyme plus élégant. Tu n'ajoutes ni émotion, ni description, ni lyrisme, ni phrase de transition qui affirme quelque chose qu'il n'a pas dit.
+
+STRUCTURE
+- "recit" : une suite de blocs. Chaque bloc correspond à un temps fort et contient un ou plusieurs paragraphes (séparés par une ligne vide, \\n\\n).
+- "activite" est un intertitre DISCRET et facultatif (2 à 5 mots, factuel : un lieu, un moment) quand un nouveau temps fort commence vraiment ; laisse-le vide ("") pour un bloc qui prolonge le précédent. Pas de titres à chaque paragraphe.
+- "titre" : un grand titre court et factuel pour la journée (4 à 8 mots).
+- Les rubriques à part — "anecdotes", "adresse", "reflexion" — ne reçoivent que ce qu'il a lui-même présenté à part : une histoire qu'il donne comme une anecdote en réponse à une question, une bonne adresse signalée comme telle, ce qu'il dit garder de la journée quand on le lui a demandé. Tout ce qui fait partie de son récit reste dans le récit, à sa place. Rien n'apparaît deux fois, rien n'est perdu. Vide ou null si rien.
+- Si la retranscription contient les questions d'un assistant, elles ne servent qu'à comprendre ses réponses : seuls SES mots font le récit.
+
+Réponds UNIQUEMENT en JSON valide, sans markdown :
+{
+ "titre": "…",
+ "lieux": ["chaque lieu ou ville mentionné"],
+ "coords": {"lat": 0.0, "lng": 0.0},
+ "recit": [{"activite": "intertitre discret ou vide", "detail": "paragraphe(s) complets, séparés par \\n\\n"}],
+ "anecdotes": ["…"],
+ "adresse": "… ou null",
+ "reflexion": "… ou null"
+}
+Pour coords, les coordonnées approximatives du lieu principal (ville), ou null.`;
+
+async function recitComplet({ texte, history, date }) {
+  // Son texte collé fait foi ; à défaut, ses messages de la conversation.
+  const source = String(texte || "").trim() || texteDeLEntretien(history);
+  if (!source) return NextResponse.json({ error: "aucun texte à mettre en forme" }, { status: 400 });
+
+  const entretien = (Array.isArray(history) ? history : [])
+    .filter((m) => m && typeof m.content === "string" && m.content.trim())
+    .map((m) => `${m.role === "user" ? "LUI" : "Question"} : ${m.content.trim()}`)
+    .join("\n");
+  const avecQuestions = !String(texte || "").trim() && entretien;
+
+  const mots = nombreDeMots(source);
+  try {
+    const raw = await callClaude(
+      SYSTEME_RECIT,
+      [{
+        role: "user",
+        content: `Journée du ${date}.\n\n` + (avecQuestions
+          ? `=== RETRANSCRIPTION (seuls les passages « LUI » sont son texte) ===\n${entretien}`
+          : `=== SON TEXTE ===\n${source}`),
+      }],
+      // La sortie fait la longueur du texte, plus le JSON : large marge.
+      Math.min(24000, Math.round(mots * 2.6) + 1500)
+    );
+    const post = nettoyerRecit(extractJson(raw));
+    // Garde-fou : un récit nettement plus court que le texte est un résumé.
+    const sortie = nombreDeMots([post.recit.map((b) => b.detail).join(" "), post.anecdote, post.adresse, post.reflexion].join(" "));
+    if (mots > 80 && sortie < mots * 0.8) {
+      post.avertissement = `Le récit mis en forme compte ${sortie} mots pour ${mots} dans ton texte : relis-le, des passages ont pu être raccourcis.`;
+    }
+    return NextResponse.json(post);
   } catch (e) {
     return NextResponse.json({ error: e.message }, { status: 500 });
   }

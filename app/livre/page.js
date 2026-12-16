@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "../../lib/server";
 import { afficheJour, decoupeAnecdotes, stageDays, plageDates } from "../../lib/stages";
+import { paragraphes } from "../../lib/recit";
 import { calendrierServeur } from "../../lib/etapesServeur";
 import { photosDuJour } from "../../lib/recap";
 import { chiffresLivre, moyennesNotes, meteosFrequentes, partagerPhotos, avanceeEtape, PHOTOS_PAR_PLANCHE } from "../../lib/livre";
@@ -249,7 +250,15 @@ export default async function Livre() {
                     <Bandeau e={e} />
                   </div>
                   {e.ouverture && <p className="chapo">{e.ouverture}</p>}
-                  {recit.map((it, i) => (
+                  {e.format === "recit"
+                    // Récit complet : chaque paragraphe est un bloc à part, pour
+                    // que le passage à la page de suite se fasse entre deux
+                    // paragraphes plutôt qu'en emportant tout un temps fort.
+                    ? recit.flatMap((it, i) => [
+                        it.activite ? <h3 key={`t${i}`} className="recit-intertitre">{it.activite}</h3> : null,
+                        ...paragraphes(it.detail).map((p, j) => <p key={`p${i}-${j}`} className="recit-para">{p}</p>),
+                      ]).filter(Boolean)
+                    : recit.map((it, i) => (
                     <div key={i} className="moment">
                       {it.activite && <h3>{it.activite}</h3>}
                       {it.detail && <p>{it.detail}</p>}

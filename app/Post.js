@@ -4,6 +4,7 @@ import PostAdmin from "./PostAdmin";
 import { afficheJour, decoupeAnecdotes } from "../lib/stages";
 import { meteoInfo } from "../lib/weather";
 import { formateKm, totauxKm, modeInfo } from "../lib/geo";
+import { paragraphes } from "../lib/recit";
 
 const NOTES = [
   { key: "note_humeur", label: "Humeur", ic: "😊" },
@@ -56,7 +57,20 @@ export default function Post({ e, stage }) {
 
           {e.ouverture && <p className="post-lead">{e.ouverture}</p>}
 
-          {recit.length > 0 && (
+          {/* Récit complet : tout son texte, en paragraphes, avec des
+              intertitres discrets — pas des « moments » résumés. */}
+          {e.format === "recit" && recit.length > 0 && (
+            <div className="recit-complet">
+              {recit.map((it, i) => (
+                <section key={i}>
+                  {it.activite && <h3 className="recit-intertitre">{it.activite}</h3>}
+                  {paragraphes(it.detail).map((p, j) => <p key={j}>{p}</p>)}
+                </section>
+              ))}
+            </div>
+          )}
+
+          {e.format !== "recit" && recit.length > 0 && (
             <div className="moments">
               {recit.map((it, i) => (
                 <div key={i} className="moment">
