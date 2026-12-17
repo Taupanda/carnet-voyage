@@ -115,3 +115,49 @@ test("le sommaire : un intertitre par étape, des pages qui ne débordent pas", 
   }
   assert.ok(pages.some((pg) => pg.some((x) => x.type === "etape" && x.etape.n === 2 && !x.suite)));
 });
+
+test("le tracé : projeté dans le cadre, proportions gardées, centré", async () => {
+  const { projeterTrace } = await import("../lib/livre.js");
+  const pts = projeterTrace([{ lat: 19.4, lng: -99.1 }, { lat: 21, lng: -89.6 }, { lat: 14.6, lng: -90.5 }, { lat: null, lng: 3 }], { largeur: 178, hauteur: 240, marge: 8 });
+  assert.equal(pts.length, 3);
+  for (const p of pts) assert.ok(p.x >= 8 - 1e-6 && p.x <= 170 + 1e-6 && p.y >= 0 && p.y <= 240, `${p.x}, ${p.y}`);
+  assert.ok(pts[1].y < pts[2].y, "le nord en haut");
+  assert.ok(pts[0].x < pts[1].x, "l'ouest à gauche");
+});
+
+test("les courbes : série des jours notés, lissage, extrêmes non voisins", async () => {
+  const { serieRessentis, lisser, extremes } = await import("../lib/livre.js");
+  const posts = [5, 5, 1, 3, 4, 2, 5].map((h, i) => ({ date: `2026-10-0${i + 1}`, day_number: i, note_humeur: h, note_energie: h, lieux: ["X"] }));
+  posts.push({ date: "2026-10-09", day_number: 8 });
+  const s = serieRessentis(posts);
+  assert.equal(s.length, 7);
+  assert.deepEqual(lisser([1, null, 3], 1), [1, 2, 3]);
+  const { hauts, bas } = extremes(s, 2);
+  assert.deepEqual(hauts.map((x) => x.jour), [0, 6], "deux jours forts, pas voisins");
+  assert.deepEqual(bas.map((x) => x.jour), [2, 5]);
+});
+
+test("ouverture d'étape : chiffres et plus belle photo", async () => {
+  const { chiffresEtape, photoDEtape } = await import("../lib/livre.js");
+  const posts = [
+    { date: "a", lieux: ["Flores"], hebergement: "Yaxha", km_marche: 4, trajets: [{ mode: "bus", km: 100 }], photos: ["1"], note_humeur: 3, note_aventure: 2 },
+    { date: "b", lieux: ["Tikal", "Flores"], hebergement: "Yaxha", km_marche: 12, photos: ["2", "3"], photo_principale: "3", note_humeur: 5, note_aventure: 5 },
+  ];
+  const c = chiffresEtape(posts);
+  assert.equal(c.jours, 2);
+  assert.deepEqual(c.lieux, ["Flores", "Tikal"]);
+  assert.equal(c.marche, 16);
+  assert.equal(c.photos, 3);
+  assert.equal(c.logements, 1);
+  assert.equal(c.humeur, 4);
+  assert.equal(photoDEtape(posts), "3");
+  assert.equal(photoDEtape([{ photos: [] }]), null);
+});
+
+test("« ce que je garde » : des pages qui ne débordent pas, dans l'ordre", async () => {
+  const { paginerReflexions } = await import("../lib/livre.js");
+  const items = Array.from({ length: 30 }, (_, i) => ({ texte: "x".repeat(300), i }));
+  const pages = paginerReflexions(items, { capacite: 20, parLigne: 100, entete: 2 });
+  assert.deepEqual(pages.flat().map((x) => x.i), items.map((x) => x.i));
+  assert.ok(pages.every((p) => p.length >= 1 && p.length <= 4));
+});

@@ -126,10 +126,10 @@ function numeroter(racine) {
     const folio = f.querySelector(":scope > .folio");
     if (folio) folio.textContent = n === 1 ? "" : String(n);
     const jour = f.closest(".livre-jour");
-    if (jour) {
-      noter(`j${jour.dataset.jour}`, n);
-      if (jour.dataset.etape) noter(`e${jour.dataset.etape}`, n);
-    }
+    if (jour) noter(`j${jour.dataset.jour}`, n);
+    // L'étape commence à sa page d'ouverture, sinon à son premier jour.
+    const etape = f.closest("[data-etape]")?.dataset.etape;
+    if (etape) noter(`e${etape}`, n);
     if (f.dataset.section) noter(`s${f.dataset.section}`, n);
   });
   const poser = (sel, attr, prefixe, format) => racine.querySelectorAll(sel).forEach((el) => {

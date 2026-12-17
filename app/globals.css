@@ -1507,3 +1507,40 @@ input, textarea, button, select { font-family: inherit; font-size: inherit; }
 .top-nom { font-family: var(--police); font-weight: 700; font-size: 10.5pt; }
 .top-ou { font-size: 8pt; color: var(--stage, #948B7E); font-weight: 600; margin-left: 2mm; }
 .top-pourquoi { font-size: 8.8pt; color: #3B342C; line-height: 1.45; margin-top: 0.5mm; }
+
+/* Livre : le tracé (page de garde). */
+.trace { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.trace svg { display: block; font-family: var(--police); }
+.trace-legende { font-size: 8pt; color: #948B7E; margin: 2mm 0 0; font-style: italic; }
+/* Livre : le voyage en courbes. */
+.courbes { flex: 1; min-height: 0; padding-top: 5mm; }
+.courbes h2 { font-family: var(--police); font-weight: 800; font-size: 20pt; margin: 0; }
+.courbes-sous { color: #948B7E; font-size: 9pt; margin: 1.5mm 0 5mm; }
+.courbes svg { display: block; font-family: var(--police); }
+.courbes-legende { display: flex; gap: 6mm; font-size: 8.5pt; color: #5A5147; margin: 2mm 0 6mm; }
+.courbes-legende i { display: inline-block; width: 6mm; height: 1.2mm; border-radius: 1mm; vertical-align: middle; margin-right: 1.5mm; }
+.courbes-extremes { display: grid; grid-template-columns: 1fr 1fr; gap: 8mm; }
+.courbes-extremes h3 { font-family: var(--police); font-size: 10.5pt; margin: 0 0 2mm; }
+.courbes-extremes p { font-size: 8.8pt; margin: 0 0 1.6mm; color: #3B342C; }
+.courbes-extremes b { font-family: var(--police); color: #BC5B2E; }
+.courbes-titre { display: block; color: #948B7E; font-size: 8pt; }
+/* Livre : ouverture d'étape. */
+.ouv-etape { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-top: 6mm; }
+.ouv-etape-n { font-family: var(--police); font-size: 10pt; letter-spacing: 0.2em; text-transform: uppercase; color: var(--stage); font-weight: 700; }
+.ouv-etape h2 { font-family: var(--police); font-weight: 800; font-size: 34pt; line-height: 1.05; margin: 2mm 0 2mm; }
+.ouv-etape-dates { color: #948B7E; font-size: 10pt; margin-bottom: 6mm; }
+.ouv-etape-photo { width: 100%; flex: 1 1 0; min-height: 40mm; object-fit: cover; border-radius: 2mm; display: block; }
+.ouv-etape-chiffres { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2.5mm; margin-top: 6mm; flex: none; }
+.ouv-etape-chiffres > div { border: 0.3mm solid color-mix(in srgb, var(--stage) 40%, #fff); border-radius: 2mm; padding: 2.5mm 2mm; text-align: center; }
+.ouv-etape-chiffres strong { display: block; font-family: var(--police); font-size: 15pt; font-weight: 800; color: var(--stage); line-height: 1.1; }
+.ouv-etape-chiffres span { font-size: 7.5pt; color: #5A5147; }
+.ouv-etape-humeur { margin-top: 4mm; font-size: 9pt; color: #3B342C; flex: none; }
+.ouv-etape-humeur b { color: var(--stage); font-family: var(--police); }
+.ouv-etape-lieux { margin-top: 2mm; font-size: 8.5pt; color: #5A5147; flex: none; }
+/* Livre : « Ce que je garde ». */
+.garde { flex: 1; min-height: 0; padding-top: 5mm; columns: 2; column-gap: 8mm; }
+.garde h2 { font-family: var(--police); font-weight: 800; font-size: 20pt; margin: 0 0 4mm; column-span: all; }
+.garde blockquote { margin: 0 0 5mm; padding: 0 0 0 3mm; border-left: 1mm solid var(--stage); break-inside: avoid; }
+.garde blockquote p { margin: 0; font-size: 9pt; line-height: 1.5; font-style: italic; color: #211D17; }
+.garde cite { display: block; margin-top: 1.2mm; font-style: normal; font-family: var(--police); font-size: 7.5pt; font-weight: 700; color: var(--stage); text-transform: uppercase; letter-spacing: 0.08em; }
+.courbes-legende i.rond { width: 2.2mm; height: 2.2mm; border-radius: 50%; }

@@ -3,7 +3,7 @@ import { afficheJour, decoupeAnecdotes, stageDays, plageDates } from "../../lib/
 import { paragraphes } from "../../lib/recit";
 import { calendrierServeur } from "../../lib/etapesServeur";
 import { photosDuJour } from "../../lib/recap";
-import { chiffresLivre, moyennesNotes, meteosFrequentes, avanceeEtape, PHOTOS_PAR_PLANCHE, decouperAgenda } from "../../lib/livre";
+import { chiffresLivre, moyennesNotes, meteosFrequentes, avanceeEtape, PHOTOS_PAR_PLANCHE, decouperAgenda, paginerReflexions } from "../../lib/livre";
 import { meteoInfo } from "../../lib/weather";
 import { totauxKm, arrondiKm, modeInfo } from "../../lib/geo";
 import PrintButton from "./PrintButton";
@@ -11,6 +11,7 @@ import Ajusteur from "./Ajusteur";
 import PagesPhotos from "./Planche";
 import { Feuille, Progression, BRAND } from "./Feuille";
 import { CATEGORIES_TOPS, nettoyerTops, paquetsTops } from "../../lib/tops";
+import { PageTrace, PageCourbes, OuvertureEtape, PagesGarde } from "./Pages";
 
 export const revalidate = 300;
 
@@ -105,6 +106,8 @@ export default async function Livre() {
   // sur le blog.
   const posts = (data || []).map((r) => (r.reflexion_privee ? { ...r, reflexion: null } : r));
   const pagesAgenda = decouperAgenda(posts, stageForDate);
+  const pagesGarde = paginerReflexions(posts.filter((p) => String(p.reflexion || "").trim())
+    .map((p) => ({ date: p.date, jour: p.day_number, lieu: (p.lieux || [])[0] || "", texte: String(p.reflexion).trim() })));
 
   const tuiles = chiffresLivre(posts, { etapes: STAGES, rencontres: rencontres || 0, joursVoyage: TRIP_DAYS });
   const moyennes = moyennesNotes(posts);
@@ -136,6 +139,9 @@ export default async function Livre() {
           </div>
         </Feuille>
 
+        {/* Page de garde : le chemin parcouru. */}
+        <PageTrace posts={posts} etapeDe={stageForDate} />
+
         {/* Double page d'ouverture : les étapes, puis les chiffres */}
         <Feuille cote="gauche" tete={<><span>{BRAND}</span><span>Le voyage</span></>}>
           <div className="ouverture">
@@ -158,8 +164,10 @@ export default async function Livre() {
             </ol>
             <ol className="legende-etapes legende-annexes">
               <li><span className="legende-n">≡</span><span className="legende-nom">Le sommaire, jour par jour</span><span /><span className="legende-page" data-page-section="agenda" /></li>
+              <li><span className="legende-n">∿</span><span className="legende-nom">Le voyage en courbes</span><span /><span className="legende-page" data-page-section="courbes" /></li>
               {pagesGens.length > 0 && <li><span className="legende-n">☺</span><span className="legende-nom">Les rencontres</span><span className="legende-dates">{rencontres} personnes</span><span className="legende-page" data-page-section="rencontres" /></li>}
               {pagesTops.length > 0 && <li><span className="legende-n">★</span><span className="legende-nom">Les tops du voyage</span><span className="legende-dates">{categoriesTops.length} classements</span><span className="legende-page" data-page-section="tops" /></li>}
+              {pagesGarde.length > 0 && <li><span className="legende-n">❝</span><span className="legende-nom">Ce que je garde</span><span className="legende-dates">{pagesGarde.flat().length} réflexions</span><span className="legende-page" data-page-section="garde" /></li>}
             </ol>
             <p className="ouverture-note">Chaque page porte la couleur de son étape, et un onglet à son numéro sur la tranche.</p>
           </div>
@@ -198,6 +206,8 @@ export default async function Livre() {
           </div>
         </Feuille>
 
+        <PageCourbes posts={posts} etapes={STAGES} jours={TRIP_DAYS} />
+
         {/* Le sommaire jour par jour : la page de chaque journée, posée par
             l'Ajusteur une fois le livre paginé. */}
         {pagesAgenda.map((page, k) => (
@@ -221,8 +231,10 @@ export default async function Livre() {
           </Feuille>
         ))}
 
-        {posts.map((e) => {
+        {posts.map((e, idx) => {
           const stage = stageForDate(e.date);
+          // Premier jour d'une étape : sa page d'ouverture d'abord.
+          const ouvre = stage && (idx === 0 || stageForDate(posts[idx - 1].date)?.n !== stage.n);
           const jour = afficheJour(e.day_number);
           const toutes = photosDuJour(e);
           const photos = toutes.slice(0, PHOTOS_PAR_PLANCHE);
@@ -236,7 +248,17 @@ export default async function Livre() {
           // « carte » qui ne portait que son titre. Gauche ou droite : décidé
           // après coup, d'après le numéro de page.
           return (
-            <div key={e.date} className="livre-jour" data-jour={e.date} data-etape={stage?.n ?? ""}>
+            <div key={e.date} className="livre-jour-groupe">
+            {ouvre && (
+              <div className="livre-etape" data-etape={stage.n}>
+                <OuvertureEtape
+                  etape={stage}
+                  posts={posts.filter((p) => p.date >= stage.debut && p.date <= stage.fin)}
+                  rencontres={gens.filter((r) => r.quand >= stage.debut && r.quand <= stage.fin).length}
+                />
+              </div>
+            )}
+            <div className="livre-jour" data-jour={e.date} data-etape={stage?.n ?? ""}>
               {photos.length > 0 && (
                 <PagesPhotos photos={photos} {...PLANCHE} stage={stage} jour={jour} av={av} lieux={e.lieux} />
               )}
@@ -279,6 +301,7 @@ export default async function Livre() {
               <Feuille cote="gauche" stage={stage} className="feuille-suite" hidden pied={<><span>{dateLongue(e.date)}</span><Progression av={av} /><span>Jour {jour} · suite</span></>}>
                 <div className="texte-corps" />
               </Feuille>
+            </div>
             </div>
           );
         })}
@@ -335,6 +358,8 @@ export default async function Livre() {
             </div>
           </Feuille>
         ))}
+
+        <PagesGarde pages={pagesGarde} etapeDe={stageForDate} />
 
         {posts.length === 0 && (
           <Feuille cote="gauche"><p className="empty">Les aventures n'ont pas encore commencé.</p></Feuille>
