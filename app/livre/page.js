@@ -103,7 +103,7 @@ function Bandeau({ e }) {
 }
 
 export default async function Livre() {
-  const { STAGES, stageForDate, TRIP_START, TRIP_END, TRIP_DATES } = await calendrierServeur();
+  const { STAGES, stageForDate, TRIP_START, TRIP_END, TRIP_DAYS } = await calendrierServeur();
   const db = supabaseAdmin();
   const [{ data }, { count: rencontres }] = await Promise.all([
     db.from("entries").select("*").eq("status", "published").order("date", { ascending: true }),
@@ -113,7 +113,7 @@ export default async function Livre() {
   // sur le blog.
   const posts = (data || []).map((r) => (r.reflexion_privee ? { ...r, reflexion: null } : r));
 
-  const tuiles = chiffresLivre(posts, { etapes: STAGES, rencontres: rencontres || 0, joursVoyage: TRIP_DATES });
+  const tuiles = chiffresLivre(posts, { etapes: STAGES, rencontres: rencontres || 0, joursVoyage: TRIP_DAYS });
   const moyennes = moyennesNotes(posts);
   const meteos = meteosFrequentes(posts, meteoInfo).slice(0, 4);
   const racontes = (s) => posts.filter((p) => p.date >= s.debut && p.date <= s.fin).length;
@@ -146,7 +146,7 @@ export default async function Livre() {
         <Feuille cote="gauche" tete={<><span>{BRAND}</span><span>Le voyage</span></>}>
           <div className="ouverture">
             <h2>Le voyage en un coup d'œil</h2>
-            <p className="ouverture-sous">{dateLongue(TRIP_START)} → {dateLongue(TRIP_END)} · {TRIP_DATES} jours</p>
+            <p className="ouverture-sous">{dateLongue(TRIP_START)} → {dateLongue(TRIP_END)} · {TRIP_DAYS} jours</p>
             <div className="frise">
               {STAGES.map((s) => (
                 <i key={s.n} style={{ background: s.couleur, flex: stageDays(s) }}>{s.n}</i>

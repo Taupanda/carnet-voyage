@@ -168,7 +168,7 @@ function NotesBody() {
             <div key={jour} className="note-jour">
               <div className="note-jour-tete">
                 <span>{jour === aujourdhui ? "Aujourd'hui" : jourLong(jour)}</span>
-                {num > 0 && <span className="note-jour-num">Jour {num}</span>}
+                {num >= 0 && <span className="note-jour-num">Jour {num}</span>}
                 {liste.every((n) => n.utilisee) && <span className="note-tag ok">racontée</span>}
               </div>
               {liste.map((n) => (

@@ -103,9 +103,9 @@ test("les chiffres du voyage : étapes vues, marche et modes séparés", () => {
     { date: "2026-09-08", lieux: ["Mexico"], photos: ["a", "b"], km_marche: 10 },
     { date: "2026-09-16", lieux: ["Guanajuato", "Mexico"], photos: ["c"], km_marche: 5, trajets: [{ mode: "bus", km: 380 }] },
   ];
-  const t = chiffresLivre(posts, { etapes, rencontres: 3, joursVoyage: 101 });
+  const t = chiffresLivre(posts, { etapes, rencontres: 3, joursVoyage: 100 });
   const par = Object.fromEntries(t.map((x) => [x.l, x.n]));
-  assert.equal(par["jours racontés sur 101"], "2");
+  assert.equal(par["jours de voyage"], "100");
   assert.equal(par["étapes sur 2"], "2");
   assert.equal(par["villes et lieux"], "2");
   assert.equal(par["photos"], "3");

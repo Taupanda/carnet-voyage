@@ -9,7 +9,7 @@ import { useCalendrier } from "./EtapesProvider";
 import { arrondiKm } from "../lib/geo";
 
 export default function HomeFeed({ posts, points, stats, dayNum, started }) {
-  const { STAGES, stageForDate, TRIP_DATES } = useCalendrier();
+  const { STAGES, stageForDate, TRIP_DAYS } = useCalendrier();
   const [filter, setFilter] = useState(null);
   const [mapOpen, setMapOpen] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
@@ -57,7 +57,7 @@ export default function HomeFeed({ posts, points, stats, dayNum, started }) {
       {/* progression */}
       <div className="rp-block">
         <div className="rp-prog-head">
-          <span>{started ? `JOUR ${dayNum} / ${TRIP_DATES}` : joursAvantDepart > 0 ? `J − ${joursAvantDepart} AVANT LE DÉPART` : "LE VOYAGE COMMENCE"}</span>
+          <span>{started ? `JOUR ${dayNum} / ${TRIP_DAYS}` : joursAvantDepart > 0 ? `J − ${joursAvantDepart} AVANT LE DÉPART` : "LE VOYAGE COMMENCE"}</span>
         </div>
         <div className="prog" style={{ marginTop: 8 }}>
           {STAGES.map((s) => {

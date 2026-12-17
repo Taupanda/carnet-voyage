@@ -103,7 +103,7 @@ function PlanningBody() {
       </div>
 
       <p style={{ color: "var(--ink2)", marginBottom: 18 }}>
-        Les 101 jours du voyage, un par ligne. Épingle ce qui est déjà fixé — vol, hôtel
+        Les {TRIP_DATES} dates du voyage (jour 0 à jour {TRIP_DATES - 1}), une par ligne. Épingle ce qui est déjà fixé — vol, hôtel
         réservé, rendez-vous — et cale le reste autour.
       </p>
 

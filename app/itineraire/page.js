@@ -22,7 +22,7 @@ const TOTAL = SPLIT.reduce((s, x) => s + x.days, 0);
 export default function Itineraire() {
   const [view, setView] = useState("apercu"); // apercu | calendrier
   const [openPhase, setOpenPhase] = useState(null);
-  const { STAGES, TRIP_START, TRIP_DATES } = useCalendrier();
+  const { STAGES, TRIP_START, TRIP_DATES, TRIP_DAYS } = useCalendrier();
   // Les dates viennent des étapes, appariées rang par rang : la page ne les
   // recopie plus, elle ne peut donc plus les contredire.
   const phases = PHASES.map((p, i) => ({
@@ -45,7 +45,7 @@ export default function Itineraire() {
       </div>
 
       <p style={{ color: "var(--text2)", marginBottom: 20 }}>
-        101 jours, 11 étapes, du plateau central à l'Amérique centrale.
+        {TRIP_DAYS} jours, {STAGES.length} étapes, du plateau central à l'Amérique centrale.
       </p>
 
       {/* bascule de vue */}

@@ -39,12 +39,11 @@ export default async function Home() {
   const points = [...posts].reverse().filter((p) => p.lat && p.lng)
     .map((p) => ({ lat: p.lat, lng: p.lng, titre: p.titre, day_number: p.day_number, date: p.date }));
 
-  const { TRIP_DATES } = await calendrierServeur();
+  const { TRIP_DAYS } = await calendrierServeur();
   const today = todayLocal();
   const started = today >= DEPART;
-  // Le premier jour du voyage est le jour 1 : dayNumberOf compte les écarts
-  // depuis le départ et vaut donc 0 ce jour-là.
-  const dayNum = started ? Math.min(TRIP_DATES, afficheJour(dayNumberOf(today))) : null;
+  // Le jour du départ est le jour 0, le dernier le jour 100.
+  const dayNum = started ? Math.min(TRIP_DAYS, afficheJour(dayNumberOf(today))) : null;
 
   const { count: rencCount } = await supabaseAdmin().from("rencontres").select("*", { count: "exact", head: true });
   const stats = {
