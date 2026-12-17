@@ -10,6 +10,7 @@ import PrintButton from "./PrintButton";
 import Ajusteur from "./Ajusteur";
 import PagesPhotos from "./Planche";
 import { Feuille, Progression, BRAND } from "./Feuille";
+import { CATEGORIES_TOPS, nettoyerTops, paquetsTops } from "../../lib/tops";
 
 export const revalidate = 300;
 
@@ -76,11 +77,17 @@ function Bandeau({ e }) {
 export default async function Livre() {
   const { STAGES, stageForDate, TRIP_START, TRIP_END, TRIP_DAYS } = await calendrierServeur();
   const db = supabaseAdmin();
-  const [{ data }, { data: fichesRencontres }, { data: liens }] = await Promise.all([
+  const [{ data }, { data: fichesRencontres }, { data: liens }, { data: ligneTops }] = await Promise.all([
     db.from("entries").select("*").eq("status", "published").order("date", { ascending: true }),
     db.from("rencontres").select("id, prenom, nom, pays, lieu_rencontre, activites, anecdote, photo_url, created_at").order("created_at", { ascending: true }),
     db.from("entry_rencontres").select("entry_date, rencontre_id"),
+    // Table absente (migration pas encore faite) : pas de tops, rien ne casse.
+    db.from("livre_tops").select("contenu").eq("id", 1).maybeSingle(),
   ]);
+  // Les tops : autant de catégories par page que la place le permet.
+  const tops = ligneTops?.contenu ? nettoyerTops(ligneTops.contenu) : null;
+  const categoriesTops = tops ? CATEGORIES_TOPS.filter((c) => tops[c.id]?.length) : [];
+  const pagesTops = paquetsTops(categoriesTops, (c) => tops[c.id].length);
   const rencontres = (fichesRencontres || []).length;
   // Les rencontres dans l'ordre du voyage : à la date du premier jour où elles
   // apparaissent, sinon à leur date de création.
@@ -111,6 +118,7 @@ export default async function Livre() {
           Aperçu page par page, au format A4. Pour le PDF : « Imprimer » → <b>Enregistrer en PDF</b>, marges <b>aucune</b>,
           et cocher <b>Graphiques d'arrière-plan</b>.
         </p>
+        <a href="/tops" className="btn-secondary" style={{ textDecoration: "none" }}>🏆 Les tops</a>
         <PrintButton />
       </div>
 
@@ -151,6 +159,7 @@ export default async function Livre() {
             <ol className="legende-etapes legende-annexes">
               <li><span className="legende-n">≡</span><span className="legende-nom">Le sommaire, jour par jour</span><span /><span className="legende-page" data-page-section="agenda" /></li>
               {pagesGens.length > 0 && <li><span className="legende-n">☺</span><span className="legende-nom">Les rencontres</span><span className="legende-dates">{rencontres} personnes</span><span className="legende-page" data-page-section="rencontres" /></li>}
+              {pagesTops.length > 0 && <li><span className="legende-n">★</span><span className="legende-nom">Les tops du voyage</span><span className="legende-dates">{categoriesTops.length} classements</span><span className="legende-page" data-page-section="tops" /></li>}
             </ol>
             <p className="ouverture-note">Chaque page porte la couleur de son étape, et un onglet à son numéro sur la tranche.</p>
           </div>
@@ -299,6 +308,30 @@ export default async function Livre() {
                   );
                 })}
               </div>
+            </div>
+          </Feuille>
+        ))}
+
+        {/* Les tops du voyage, proposés par Claude et retouchés (/tops). */}
+        {pagesTops.map((cats, k) => (
+          <Feuille key={`tops${k}`} cote="gauche" tete={<><span>{BRAND}</span><span>Les tops{pagesTops.length > 1 ? ` · ${k + 1}/${pagesTops.length}` : ""}</span></>} data-section={k === 0 ? "tops" : undefined}>
+            <div className="tops-livre">
+              {k === 0 && <h2>Les tops du voyage</h2>}
+              {cats.map((c) => (
+                <div key={c.id} className="top-bloc">
+                  <h3>{c.ic} {c.titre}</h3>
+                  {tops[c.id].map((x, i) => (
+                    <div key={i} className="top-item" style={{ "--stage": (x.quand && stageForDate(x.quand)?.couleur) || "#BC5B2E" }}>
+                      <div className="top-rang">{i + 1}</div>
+                      <div>
+                        <span className="top-nom">{x.nom}</span>
+                        {(x.ou || x.quand) && <span className="top-ou">{[x.ou, x.quand && dateCourte(x.quand)].filter(Boolean).join(" · ")}</span>}
+                        {x.pourquoi && <div className="top-pourquoi">{x.pourquoi}</div>}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ))}
             </div>
           </Feuille>
         ))}

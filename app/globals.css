@@ -1487,3 +1487,23 @@ input, textarea, button, select { font-family: inherit; font-size: inherit; }
 .rencontre-nom { font-family: var(--police); font-weight: 700; font-size: 10.5pt; }
 .rencontre-ou { font-size: 7.8pt; color: var(--stage); font-weight: 600; margin-top: 0.5mm; }
 .rencontre-texte p { margin: 1.2mm 0 0; font-size: 7.8pt; line-height: 1.4; color: #3B342C; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* Les tops du voyage (édition). */
+.tops-msg { font-size: 13.5px; color: var(--ink2); background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.tops-cat { margin: 22px 0; }
+.tops-cat h2 { font-size: 17px; margin: 0 0 10px; }
+.tops-ligne { display: flex; gap: 8px; align-items: flex-start; padding: 8px 0; border-top: 1px solid var(--line); }
+.tops-rang { font-family: var(--police); font-weight: 800; font-size: 18px; color: var(--accent); width: 20px; flex-shrink: 0; padding-top: 6px; }
+.tops-champs { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.tops-champs .input { font-size: 14px; padding: 8px 10px; }
+.tops-barre { position: fixed; left: 0; right: 0; bottom: 70px; display: flex; justify-content: center; pointer-events: none; }
+.tops-barre .btn { pointer-events: auto; box-shadow: 0 4px 16px rgba(0,0,0,0.18); }
+/* Livre : pages des tops. */
+.tops-livre { flex: 1; min-height: 0; padding-top: 5mm; display: flex; flex-direction: column; gap: 6mm; }
+.tops-livre h2 { font-family: var(--police); font-weight: 800; font-size: 20pt; margin: 0; }
+.top-bloc h3 { font-family: var(--police); font-weight: 800; font-size: 13pt; margin: 0 0 2.5mm; color: #BC5B2E; }
+.top-item { display: grid; grid-template-columns: 9mm 1fr; gap: 2mm 3mm; padding: 1.8mm 0; border-top: 0.3mm solid #EFE8DC; }
+.top-rang { font-family: var(--police); font-weight: 800; font-size: 17pt; line-height: 1; color: var(--stage, #BC5B2E); text-align: center; }
+.top-nom { font-family: var(--police); font-weight: 700; font-size: 10.5pt; }
+.top-ou { font-size: 8pt; color: var(--stage, #948B7E); font-weight: 600; margin-left: 2mm; }
+.top-pourquoi { font-size: 8.8pt; color: #3B342C; line-height: 1.45; margin-top: 0.5mm; }
