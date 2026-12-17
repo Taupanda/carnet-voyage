@@ -1508,10 +1508,6 @@ input, textarea, button, select { font-family: inherit; font-size: inherit; }
 .top-ou { font-size: 8pt; color: var(--stage, #948B7E); font-weight: 600; margin-left: 2mm; }
 .top-pourquoi { font-size: 8.8pt; color: #3B342C; line-height: 1.45; margin-top: 0.5mm; }
 
-/* Livre : le tracé (page de garde). */
-.trace { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.trace svg { display: block; font-family: var(--police); }
-.trace-legende { font-size: 8pt; color: #948B7E; margin: 2mm 0 0; font-style: italic; }
 /* Livre : le voyage en courbes. */
 .courbes { flex: 1; min-height: 0; padding-top: 5mm; }
 .courbes h2 { font-family: var(--police); font-weight: 800; font-size: 20pt; margin: 0; }
@@ -1544,3 +1540,12 @@ input, textarea, button, select { font-family: inherit; font-size: inherit; }
 .garde blockquote p { margin: 0; font-size: 9pt; line-height: 1.5; font-style: italic; color: #211D17; }
 .garde cite { display: block; margin-top: 1.2mm; font-style: normal; font-family: var(--police); font-size: 7.5pt; font-weight: 700; color: var(--stage); text-transform: uppercase; letter-spacing: 0.08em; }
 .courbes-legende i.rond { width: 2.2mm; height: 2.2mm; border-radius: 50%; }
+
+/* Données de la carte. */
+.carte-resultat { margin-top: 18px; display: flex; flex-direction: column; gap: 10px; }
+.carte-resultat h2 { font-size: 16px; margin: 14px 0 0; }
+.carte-avert { font-size: 12.5px; color: var(--accent); margin: 0; }
+.carte-prompt { white-space: pre-wrap; font-size: 12.5px; line-height: 1.5; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 0; font-family: inherit; }
+.carte-poi { list-style: none; padding: 0; margin: 0; font-size: 13.5px; }
+.carte-poi li { padding: 5px 0; border-top: 1px solid var(--line); }
+.carte-poi span { color: var(--muted); font-size: 12px; margin-left: 4px; }

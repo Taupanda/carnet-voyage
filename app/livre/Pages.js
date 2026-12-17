@@ -1,46 +1,12 @@
 import { Feuille, BRAND } from "./Feuille";
-import { projeterTrace, serieRessentis, lisser, extremes, chiffresEtape, photoDEtape } from "../../lib/livre";
+import { serieRessentis, lisser, extremes, chiffresEtape, photoDEtape } from "../../lib/livre";
 import { afficheJour, plageDates, stageDays } from "../../lib/stages";
 
-// Les pages de synthèse du livre : le tracé, les courbes, l'ouverture de
+// Les pages de synthèse du livre : les courbes, l'ouverture de
 // chaque étape et « ce que je garde ». Composants serveur, en SVG pour que le
 // trait reste net à l'impression.
 
 const ZONE = { largeur: 178, hauteur: 236 }; // mm : la page moins marges et en-tête
-
-// Le tracé du voyage, en page de garde : une ligne par journée, à la couleur
-// de son étape, sans fond de carte — juste le chemin parcouru.
-export function PageTrace({ posts, etapeDe }) {
-  const pts = projeterTrace(posts.map((p) => ({ lat: p.lat, lng: p.lng, date: p.date, lieu: (p.lieux || [])[0] || "" })), { ...ZONE, marge: 14 });
-  if (pts.length < 2) return null;
-  const etiquettes = [];
-  let derniere = null;
-  pts.forEach((p) => {
-    const e = etapeDe(p.date);
-    if (e && e.n !== derniere) { etiquettes.push({ ...p, etape: e }); derniere = e.n; }
-  });
-  return (
-    <Feuille cote="gauche" className="feuille-trace" tete={<><span>{BRAND}</span><span>Le tracé</span></>}>
-      <div className="trace">
-        <svg viewBox={`0 0 ${ZONE.largeur} ${ZONE.hauteur}`} width={`${ZONE.largeur}mm`} height={`${ZONE.hauteur}mm`}>
-          {pts.slice(1).map((p, i) => (
-            <line key={i} x1={pts[i].x} y1={pts[i].y} x2={p.x} y2={p.y}
-              stroke={etapeDe(p.date)?.couleur || "#BC5B2E"} strokeWidth="0.9" strokeLinecap="round" />
-          ))}
-          {pts.map((p, i) => <circle key={`c${i}`} cx={p.x} cy={p.y} r="0.7" fill={etapeDe(p.date)?.couleur || "#BC5B2E"} />)}
-          {etiquettes.map((p) => (
-            <g key={`e${p.etape.n}`}>
-              <circle cx={p.x} cy={p.y} r="2.6" fill={p.etape.couleur} />
-              <text x={p.x} y={p.y + 1.1} textAnchor="middle" fontSize="3" fontWeight="700" fill="#fff">{p.etape.n}</text>
-              <text x={p.x + 4} y={p.y + 1.2} fontSize="3.4" fontWeight="600" fill="#3B342C">{p.etape.nom}</text>
-            </g>
-          ))}
-        </svg>
-        <p className="trace-legende">Une ligne par journée, de {pts[0].lieu || "départ"} à {pts[pts.length - 1].lieu || "l'arrivée"}.</p>
-      </div>
-    </Feuille>
-  );
-}
 
 // Le voyage en courbes : humeur et énergie sur les cent jours, les étapes en
 // bandes de couleur, les meilleurs et les pires jours légendés.

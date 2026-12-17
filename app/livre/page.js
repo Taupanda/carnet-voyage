@@ -11,7 +11,7 @@ import Ajusteur from "./Ajusteur";
 import PagesPhotos from "./Planche";
 import { Feuille, Progression, BRAND } from "./Feuille";
 import { CATEGORIES_TOPS, nettoyerTops, paquetsTops } from "../../lib/tops";
-import { PageTrace, PageCourbes, OuvertureEtape, PagesGarde } from "./Pages";
+import { PageCourbes, OuvertureEtape, PagesGarde } from "./Pages";
 
 export const revalidate = 300;
 
@@ -138,9 +138,6 @@ export default async function Livre() {
             {STAGES.map((s) => <i key={s.n} style={{ background: s.couleur, flex: stageDays(s) }} />)}
           </div>
         </Feuille>
-
-        {/* Page de garde : le chemin parcouru. */}
-        <PageTrace posts={posts} etapeDe={stageForDate} />
 
         {/* Double page d'ouverture : les étapes, puis les chiffres */}
         <Feuille cote="gauche" tete={<><span>{BRAND}</span><span>Le voyage</span></>}>
