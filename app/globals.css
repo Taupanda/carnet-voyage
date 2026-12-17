@@ -894,7 +894,10 @@ input, textarea, button, select { font-family: inherit; font-size: inherit; }
 .legende-n { width: 7mm; height: 7mm; border-radius: 1.5mm; background: var(--stage); color: #fff; display: flex; align-items: center; justify-content: center; font-family: var(--police); font-weight: 700; font-size: 8.5pt; }
 .legende-nom { font-weight: 600; }
 .legende-dates { color: #5A5147; font-size: 8.5pt; }
-.legende-racontes { color: var(--stage); font-size: 8pt; text-align: right; font-weight: 600; }
+.legende-page { color: var(--stage, #BC5B2E); font-size: 9pt; text-align: right; font-weight: 700; font-family: var(--police); font-variant-numeric: tabular-nums; }
+.legende-annexes { margin-top: 4mm; }
+.legende-annexes li { background: linear-gradient(90deg, #F5F0E8, #fff 85%); }
+.legende-annexes .legende-n { background: #948B7E; }
 .ouverture-note { font-size: 8.5pt; color: #948B7E; margin-top: 6mm; }
 .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3mm; margin-top: 7mm; }
 .kpi { border: 0.3mm solid #E6DED0; border-radius: 2.5mm; padding: 4mm 3mm; text-align: center; }
@@ -1452,3 +1455,35 @@ input, textarea, button, select { font-family: inherit; font-size: inherit; }
 .recit-panneau-corps textarea { font-size: 14px; line-height: 1.55; resize: vertical; }
 .recit-panneau-pied { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12.5px; color: var(--muted); }
 .recit-bloc { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+
+/* Livre : numéros de page, en bas à l'extérieur. */
+.folio { position: absolute; bottom: 4.5mm; font-family: var(--police); font-size: 8pt; font-weight: 700; color: #948B7E; font-variant-numeric: tabular-nums; }
+.feuille-droite .folio { right: 16mm; }
+.feuille-gauche .folio { left: 16mm; }
+.feuille-couverture .folio { display: none; }
+/* Livre : suite d'un paragraphe coupé entre deux pages. */
+.texte-corps .bloc-suite.encadre { border-top-left-radius: 0; }
+/* Livre : sommaire jour par jour. */
+.agenda { flex: 1; min-height: 0; padding-top: 5mm; }
+.agenda h2 { font-family: var(--police); font-weight: 800; font-size: 20pt; margin: 0 0 4mm; }
+.agenda-etape { display: flex; align-items: center; gap: 2.5mm; margin: 3.2mm 0 1.2mm; font-family: var(--police); font-weight: 700; font-size: 9pt; color: var(--stage); text-transform: uppercase; letter-spacing: 0.08em; }
+.agenda-etape b { width: 5.5mm; height: 5.5mm; border-radius: 1.3mm; background: var(--stage); color: #fff; display: inline-flex; align-items: center; justify-content: center; letter-spacing: 0; font-size: 7.5pt; }
+.agenda-jour { display: grid; grid-template-columns: 9mm 24mm minmax(0, auto) 1fr 9mm; align-items: baseline; gap: 2mm; font-size: 8.6pt; line-height: 1.55; }
+.agenda-n { font-family: var(--police); font-weight: 700; color: var(--stage); text-align: right; font-variant-numeric: tabular-nums; }
+.agenda-date { color: #948B7E; font-size: 8pt; text-transform: capitalize; }
+.agenda-titre { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 110mm; }
+.agenda-pointilles { border-bottom: 0.3mm dotted #CFC6B8; transform: translateY(-1mm); }
+.agenda-page { text-align: right; font-family: var(--police); font-weight: 700; font-variant-numeric: tabular-nums; }
+/* Livre : toutes les rencontres, six par page. */
+.rencontres-livre { flex: 1; min-height: 0; padding-top: 5mm; display: flex; flex-direction: column; }
+.rencontres-livre h2 { font-family: var(--police); font-weight: 800; font-size: 20pt; margin: 0 0 4mm; }
+.rencontres-grille { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 5mm; flex: 1; min-height: 0; }
+.rencontre-carte { display: flex; flex-direction: column; border-radius: 2.5mm; overflow: hidden; background: #FBF7F0; border-top: 1.2mm solid var(--stage); min-height: 0; }
+/* La photo prend la hauteur qui reste une fois le texte posé : le texte n'est
+   jamais coupé, la photo (déjà en 4:3) l'est à peine. */
+.rencontre-carte img, .rencontre-initiale { width: 100%; flex: 1 1 0; min-height: 0; object-fit: cover; display: block; }
+.rencontre-initiale { display: flex; align-items: center; justify-content: center; font-family: var(--police); font-weight: 800; font-size: 28pt; color: var(--stage); background: color-mix(in srgb, var(--stage) 14%, #fff); }
+.rencontre-texte { padding: 2.5mm 3mm 3mm; flex: none; }
+.rencontre-nom { font-family: var(--police); font-weight: 700; font-size: 10.5pt; }
+.rencontre-ou { font-size: 7.8pt; color: var(--stage); font-weight: 600; margin-top: 0.5mm; }
+.rencontre-texte p { margin: 1.2mm 0 0; font-size: 7.8pt; line-height: 1.4; color: #3B342C; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }

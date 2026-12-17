@@ -3,16 +3,16 @@ import { afficheJour, decoupeAnecdotes, stageDays, plageDates } from "../../lib/
 import { paragraphes } from "../../lib/recit";
 import { calendrierServeur } from "../../lib/etapesServeur";
 import { photosDuJour } from "../../lib/recap";
-import { chiffresLivre, moyennesNotes, meteosFrequentes, partagerPhotos, avanceeEtape, PHOTOS_PAR_PLANCHE } from "../../lib/livre";
+import { chiffresLivre, moyennesNotes, meteosFrequentes, avanceeEtape, PHOTOS_PAR_PLANCHE, decouperAgenda } from "../../lib/livre";
 import { meteoInfo } from "../../lib/weather";
 import { totauxKm, arrondiKm, modeInfo } from "../../lib/geo";
 import PrintButton from "./PrintButton";
 import Ajusteur from "./Ajusteur";
-import Planche from "./Planche";
+import PagesPhotos from "./Planche";
+import { Feuille, Progression, BRAND } from "./Feuille";
 
 export const revalidate = 300;
 
-const BRAND = "Les aventures de Maxou";
 // Zone utile d'une page photo : A4 moins les marges, l'en-tête et le pied.
 const PLANCHE = { largeur: 178, hauteur: 248 };
 
@@ -33,6 +33,9 @@ function aquarelle(etapes) {
   ].join(", ");
 }
 
+const dateCourte = (d) =>
+  new Date(d + "T00:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
+
 const dateLongue = (d) =>
   new Date(d + "T00:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
@@ -41,38 +44,6 @@ function Points({ v, max = 5 }) {
     <span className="livre-points">
       {Array.from({ length: max }, (_, i) => <i key={i} className={i < Math.round(v) ? "on" : ""} />)}
     </span>
-  );
-}
-
-// La progression dans l'étape : un trait par jour, ceux déjà passés en couleur.
-function Progression({ av }) {
-  if (!av) return <span />;
-  return (
-    <span className="progression" title={`Jour ${av.rang} sur ${av.total} de l'étape`}>
-      <span className="progression-trait">
-        {Array.from({ length: av.total }, (_, i) => <i key={i} className={i < av.rang ? "on" : ""} />)}
-      </span>
-      {av.rang}/{av.total}
-    </span>
-  );
-}
-
-function Feuille({ cote, stage, className = "", tete, pied, children, hidden, fond }) {
-  const style = stage ? { "--stage": stage.couleur, "--n": stage.n } : fond ? { background: fond } : undefined;
-  return (
-    <section className={`feuille feuille-${cote} ${stage ? "feuille-etape" : ""} ${className}`} style={style} hidden={hidden}>
-      {/* Comme sur le blog : une bande claire à la couleur de l'étape. */}
-      {stage && (
-        <div className="bande-etape">
-          <span className="bande-etape-nom"><b>{stage.n}</b>{stage.nom}</span>
-          <span>{plageDates(stage.debut, stage.fin)} · {BRAND}</span>
-        </div>
-      )}
-      {stage && <span className="onglet">{stage.n}</span>}
-      {tete && <header className="feuille-tete">{tete}</header>}
-      {children}
-      {pied && <footer className="feuille-pied">{pied}</footer>}
-    </section>
   );
 }
 
@@ -105,18 +76,33 @@ function Bandeau({ e }) {
 export default async function Livre() {
   const { STAGES, stageForDate, TRIP_START, TRIP_END, TRIP_DAYS } = await calendrierServeur();
   const db = supabaseAdmin();
-  const [{ data }, { count: rencontres }] = await Promise.all([
+  const [{ data }, { data: fichesRencontres }, { data: liens }] = await Promise.all([
     db.from("entries").select("*").eq("status", "published").order("date", { ascending: true }),
-    db.from("rencontres").select("*", { count: "exact", head: true }),
+    db.from("rencontres").select("id, prenom, nom, pays, lieu_rencontre, activites, anecdote, photo_url, created_at").order("created_at", { ascending: true }),
+    db.from("entry_rencontres").select("entry_date, rencontre_id"),
   ]);
+  const rencontres = (fichesRencontres || []).length;
+  // Les rencontres dans l'ordre du voyage : à la date du premier jour où elles
+  // apparaissent, sinon à leur date de création.
+  const premierJour = new Map();
+  for (const l of liens || []) {
+    const k = String(l.rencontre_id);
+    if (!premierJour.has(k) || l.entry_date < premierJour.get(k)) premierJour.set(k, l.entry_date);
+  }
+  const gens = (fichesRencontres || [])
+    .map((r) => ({ ...r, quand: premierJour.get(String(r.id)) || String(r.created_at || "").slice(0, 10) }))
+    .sort((a, b) => (a.quand < b.quand ? -1 : 1));
+  const pagesGens = [];
+  for (let i = 0; i < gens.length; i += 6) pagesGens.push(gens.slice(i, i + 6));
   // La page est publique : une réflexion marquée privée n'y figure pas, comme
   // sur le blog.
   const posts = (data || []).map((r) => (r.reflexion_privee ? { ...r, reflexion: null } : r));
+  const pagesAgenda = decouperAgenda(posts, stageForDate);
 
   const tuiles = chiffresLivre(posts, { etapes: STAGES, rencontres: rencontres || 0, joursVoyage: TRIP_DAYS });
   const moyennes = moyennesNotes(posts);
   const meteos = meteosFrequentes(posts, meteoInfo).slice(0, 4);
-  const racontes = (s) => posts.filter((p) => p.date >= s.debut && p.date <= s.fin).length;
+
 
   return (
     <main className="book">
@@ -158,9 +144,13 @@ export default async function Livre() {
                   <span className="legende-n">{s.n}</span>
                   <span className="legende-nom">{s.nom}</span>
                   <span className="legende-dates">{plageDates(s.debut, s.fin)} · {stageDays(s)} j</span>
-                  <span className="legende-racontes">{racontes(s) ? `${racontes(s)} raconté${racontes(s) > 1 ? "s" : ""}` : ""}</span>
+                  <span className="legende-page" data-page-etape={s.n} />
                 </li>
               ))}
+            </ol>
+            <ol className="legende-etapes legende-annexes">
+              <li><span className="legende-n">≡</span><span className="legende-nom">Le sommaire, jour par jour</span><span /><span className="legende-page" data-page-section="agenda" /></li>
+              {pagesGens.length > 0 && <li><span className="legende-n">☺</span><span className="legende-nom">Les rencontres</span><span className="legende-dates">{rencontres} personnes</span><span className="legende-page" data-page-section="rencontres" /></li>}
             </ol>
             <p className="ouverture-note">Chaque page porte la couleur de son étape, et un onglet à son numéro sur la tranche.</p>
           </div>
@@ -199,49 +189,51 @@ export default async function Livre() {
           </div>
         </Feuille>
 
+        {/* Le sommaire jour par jour : la page de chaque journée, posée par
+            l'Ajusteur une fois le livre paginé. */}
+        {pagesAgenda.map((page, k) => (
+          <Feuille key={`agenda${k}`} cote="gauche" tete={<><span>{BRAND}</span><span>Sommaire{pagesAgenda.length > 1 ? ` · ${k + 1}/${pagesAgenda.length}` : ""}</span></>} data-section={k === 0 ? "agenda" : undefined}>
+            <div className="agenda">
+              {k === 0 && <h2>Jour par jour</h2>}
+              {page.map((x, i) => x.type === "etape" ? (
+                <div key={i} className="agenda-etape" style={{ "--stage": x.etape?.couleur || "#BC5B2E" }}>
+                  <b>{x.etape?.n ?? "·"}</b>{x.etape?.nom || "Hors étapes"}{x.suite ? " (suite)" : ""}
+                </div>
+              ) : (
+                <div key={i} className="agenda-jour" style={{ "--stage": stageForDate(x.post.date)?.couleur || "#BC5B2E" }}>
+                  <span className="agenda-n">{afficheJour(x.post.day_number)}</span>
+                  <span className="agenda-date">{dateCourte(x.post.date)}</span>
+                  <span className="agenda-titre">{x.post.titre}</span>
+                  <span className="agenda-pointilles" />
+                  <span className="agenda-page" data-page-jour={x.post.date} />
+                </div>
+              ))}
+            </div>
+          </Feuille>
+        ))}
+
         {posts.map((e) => {
           const stage = stageForDate(e.date);
           const jour = afficheJour(e.day_number);
           const toutes = photosDuJour(e);
           const photos = toutes.slice(0, PHOTOS_PAR_PLANCHE);
-          const [premieres, secondes] = partagerPhotos(photos);
           const av = avanceeEtape(e.date, stage);
           const recit = Array.isArray(e.recit) ? e.recit : [];
           const titre = <>Jour {jour}{stage ? ` · ${stage.nom}` : ""}</>;
 
+          // Une journée : ses photos (autant de pages qu'il faut pour que
+          // chacune reste grande), puis son récit (autant de pages qu'il faut,
+          // coupé entre deux phrases). Une journée sans photo n'a plus de page
+          // « carte » qui ne portait que son titre. Gauche ou droite : décidé
+          // après coup, d'après le numéro de page.
           return (
-            <div key={e.date} className="livre-jour">
-              {/* Page de gauche : la planche photo, ou la carte du jour sans photo */}
-              <Feuille
-                cote="gauche"
-                stage={stage}
-                className="feuille-photos"
-               
-                pied={<><span>Jour {jour}</span><Progression av={av} /><span>{toutes.length > photos.length ? `${photos.length} photos sur ${toutes.length}` : (e.lieux || []).join(" · ")}</span></>}
-              >
-                <div className="feuille-contenu">
-                  {photos.length ? (
-                    <>
-                      <div className="variante-complete"><Planche photos={photos} {...PLANCHE} /></div>
-                      {/* Si le récit déborde, cette planche ne garde que la
-                          première moitié : la seconde comble la page d'après. */}
-                      {secondes.length > 0 && (
-                        <div className="variante-moitie" hidden><Planche photos={premieres} {...PLANCHE} /></div>
-                      )}
-                    </>
-                  ) : (
-                    <div className="carte-jour">
-                      <div className="carte-jour-n">Jour {jour}</div>
-                      <div className="carte-jour-titre">{e.titre}</div>
-                      {e.lieux?.length > 0 && <div className="carte-jour-lieux">📍 {e.lieux.join(" · ")}</div>}
-                    </div>
-                  )}
-                </div>
-              </Feuille>
+            <div key={e.date} className="livre-jour" data-jour={e.date} data-etape={stage?.n ?? ""}>
+              {photos.length > 0 && (
+                <PagesPhotos photos={photos} {...PLANCHE} stage={stage} jour={jour} av={av} lieux={e.lieux} />
+              )}
 
-              {/* Page de droite : le bandeau du jour et le récit */}
               <Feuille cote="droite" stage={stage} className="feuille-texte" pied={<><span>{dateLongue(e.date)}</span><Progression av={av} /><span>Jour {jour}</span></>}>
-                <div className="texte-corps" data-photo-unique={photos.length === 1 ? photos[0] : undefined}>
+                <div className="texte-corps">
                   <div className="jour-entete">
                     <div className="jour-num">{titre}</div>
                     <h2>{e.titre}</h2>
@@ -251,19 +243,17 @@ export default async function Livre() {
                   </div>
                   {e.ouverture && <p className="chapo">{e.ouverture}</p>}
                   {e.format === "recit"
-                    // Récit complet : chaque paragraphe est un bloc à part, pour
-                    // que le passage à la page de suite se fasse entre deux
-                    // paragraphes plutôt qu'en emportant tout un temps fort.
+                    // Récit complet : chaque paragraphe est un bloc à part.
                     ? recit.flatMap((it, i) => [
                         it.activite ? <h3 key={`t${i}`} className="recit-intertitre">{it.activite}</h3> : null,
                         ...paragraphes(it.detail).map((p, j) => <p key={`p${i}-${j}`} className="recit-para">{p}</p>),
                       ]).filter(Boolean)
                     : recit.map((it, i) => (
-                    <div key={i} className="moment">
-                      {it.activite && <h3>{it.activite}</h3>}
-                      {it.detail && <p>{it.detail}</p>}
-                    </div>
-                  ))}
+                      <div key={i} className="moment">
+                        {it.activite && <h3>{it.activite}</h3>}
+                        {it.detail && <p>{it.detail}</p>}
+                      </div>
+                    ))}
                   {decoupeAnecdotes(e.anecdote).map((a, i, liste) => (
                     <div key={`a${i}`} className="encadre">
                       <div className="encadre-titre">{liste.length > 1 ? `Anecdote ${i + 1}` : "L'anecdote"}</div>
@@ -275,21 +265,43 @@ export default async function Livre() {
                 </div>
               </Feuille>
 
-              {/* Seulement si le récit déborde : sa suite, puis la seconde
-                  moitié des photos, pour que la journée suivante reparte sur
-                  une double page. Sans assez de photos pour combler, le récit
-                  s'étale plutôt sur les deux pages en regard (voir Ajusteur). */}
+              {/* Modèle des pages de suite : l'Ajusteur le recopie autant de
+                  fois que le récit le demande. */}
               <Feuille cote="gauche" stage={stage} className="feuille-suite" hidden pied={<><span>{dateLongue(e.date)}</span><Progression av={av} /><span>Jour {jour} · suite</span></>}>
                 <div className="texte-corps" />
               </Feuille>
-              {secondes.length > 0 && (
-                <Feuille cote="droite" stage={stage} className="feuille-complement" hidden pied={<><span>Jour {jour}</span><Progression av={av} /><span>{(e.lieux || []).join(" · ")}</span></>}>
-                  <div className="feuille-contenu"><Planche photos={secondes} {...PLANCHE} /></div>
-                </Feuille>
-              )}
             </div>
           );
         })}
+
+        {/* Toutes les rencontres, dans l'ordre du voyage. */}
+        {pagesGens.map((page, k) => (
+          <Feuille key={`gens${k}`} cote="gauche" tete={<><span>{BRAND}</span><span>Les rencontres{pagesGens.length > 1 ? ` · ${k + 1}/${pagesGens.length}` : ""}</span></>} data-section={k === 0 ? "rencontres" : undefined}>
+            <div className="rencontres-livre">
+              {k === 0 && <h2>Les rencontres</h2>}
+              <div className="rencontres-grille">
+                {page.map((r) => {
+                  const st = stageForDate(r.quand);
+                  return (
+                    <div key={r.id} className="rencontre-carte" style={{ "--stage": st?.couleur || "#BC5B2E" }}>
+                      {r.photo_url
+                        ? <img src={r.photo_url} alt="" />
+                        : <div className="rencontre-initiale">{(r.prenom || "?")[0].toUpperCase()}</div>}
+                      <div className="rencontre-texte">
+                        <div className="rencontre-nom">{r.prenom}{r.nom ? ` ${r.nom}` : ""}</div>
+                        <div className="rencontre-ou">
+                          {[r.pays, r.lieu_rencontre].filter(Boolean).join(" · ")}
+                          {st ? <span> · étape {st.n}</span> : null}
+                        </div>
+                        {(r.anecdote || r.activites) && <p>{r.anecdote || r.activites}</p>}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </Feuille>
+        ))}
 
         {posts.length === 0 && (
           <Feuille cote="gauche"><p className="empty">Les aventures n'ont pas encore commencé.</p></Feuille>

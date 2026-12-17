@@ -1,8 +1,8 @@
-// Le livre imprimé : les planches photo gardent le format de chaque photo et
-// tiennent dans la page, la photo principale ne l'écrase plus.
+// Le livre imprimé : chaque photo au plus grand, aucune sous la taille
+// minimale (sinon page suivante), formats respectés, tout tient dans la page.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { dispositionPlanche, moyennesNotes, chiffresLivre, meteosFrequentes, partagerPhotos, avanceeEtape } from "../lib/livre.js";
+import { dispositionPlanche, repartirPhotos, MIN_PHOTO, moyennesNotes, chiffresLivre, meteosFrequentes, avanceeEtape } from "../lib/livre.js";
 import { meteoInfo } from "../lib/weather.js";
 
 const PAGE = { largeur: 178, hauteur: 245, ecart: 2.5 };
@@ -15,79 +15,52 @@ function verifie(ratios, d) {
   for (const g of d.rangs) {
     const larg = g.photos.reduce((s, p) => s + p.largeur, 0) + PAGE.ecart * (g.photos.length - 1);
     assert.ok(larg <= PAGE.largeur + 1e-6, `rangée de ${larg} mm pour ${PAGE.largeur}`);
-    for (const p of g.photos) {
-      // le format de la photo est respecté à l'identique
-      assert.ok(Math.abs(p.largeur / g.hauteur - ratios[p.index]) < 1e-9);
-    }
+    for (const p of g.photos) assert.ok(Math.abs(p.largeur / g.hauteur - ratios[p.index]) < 1e-9, "format respecté");
   }
 }
+const aire = (d) => d.rangs.reduce((t, g) => t + g.photos.reduce((s, p) => s + p.largeur * g.hauteur, 0), 0);
 
 test("portraits et paysages mêlés : tout tient, rien n'est déformé", () => {
-  const ratios = [P, V, P, P, V, P, V, V, P];
+  const ratios = [P, V, P, P, V, P];
   verifie(ratios, dispositionPlanche(ratios, PAGE));
 });
 
-// La règle posée par l'auteur : quelle que soit la planche, la photo
-// principale est la plus grande.
-function airePhotos(d) {
-  const aires = [];
-  for (const g of d.rangs) for (const p of g.photos) aires[p.index] = p.largeur * g.hauteur;
-  return aires;
-}
-
-test("la photo principale est toujours la plus grande", () => {
-  const cas = [
-    [P, V], [V, P], [V, P, P, P], [P, V, V, V, V], [V, P, V, P, P, V, P],
-    [16 / 9, V, V], [V, 16 / 9, 16 / 9, 16 / 9, P, P, P, P], [P, P, P, P, P, P, P, P, P, P, P, P],
-    [V, V, V, V, V, V, V, V, V, V, V, V], [1, 3, 3, 3], [0.5, 2, 2],
-  ];
-  for (const ratios of cas) {
-    const d = dispositionPlanche(ratios, PAGE);
-    verifie(ratios, d);
-    const aires = airePhotos(d);
-    const autres = aires.slice(1);
-    assert.ok(autres.every((a) => aires[0] >= a - 1e-6),
-      `[${ratios.map((x) => x.toFixed(2))}] principale ${Math.round(aires[0])} mm² < ${Math.round(Math.max(...autres))} mm²`);
+test("pas de grande photo imposée : à 5 photos, aucune n'est un timbre-poste", () => {
+  const d = dispositionPlanche([P, P, V, P, P], PAGE);
+  assert.equal(d.tropPetite, false);
+  for (const g of d.rangs) for (const p of g.photos) {
+    assert.ok(g.hauteur >= MIN_PHOTO.hauteur && p.largeur >= MIN_PHOTO.largeur, `${Math.round(p.largeur)} × ${Math.round(g.hauteur)} mm`);
   }
+  assert.ok(aire(d) / (PAGE.largeur * PAGE.hauteur) > 0.6, "la page est bien remplie");
 });
 
-test("deux photos : la principale en paysage reste la plus grande, et la page reste occupée", () => {
-  const d = dispositionPlanche([P, V], PAGE);
-  const aires = airePhotos(d);
-  assert.ok(aires[0] >= aires[1] - 1e-6);
-  assert.ok(d.hauteur > PAGE.hauteur * 0.6, `planche de ${Math.round(d.hauteur)} mm seulement`);
+test("trop de photos pour une page : signalé", () => {
+  assert.equal(dispositionPlanche(Array(12).fill(P), PAGE).tropPetite, true);
 });
 
-test("la planche est bien remplie", () => {
-  const ratios = [P, P, V, P, P, V, P];
-  const d = dispositionPlanche(ratios, PAGE);
-  const aire = d.rangs.reduce((s, g) => s + g.photos.reduce((t, p) => t + p.largeur * g.hauteur, 0), 0);
-  assert.ok(aire / (PAGE.largeur * PAGE.hauteur) > 0.65, `seulement ${Math.round((aire / (PAGE.largeur * PAGE.hauteur)) * 100)} % de la planche`);
-});
-
-test("la photo principale ne prend plus plus de la moitié de la page", () => {
-  for (const principale of [P, V, 16 / 9]) {
-    const d = dispositionPlanche([principale, P, V, P, P], PAGE);
-    assert.ok(d.rangs[0].hauteur <= PAGE.hauteur / 2 + 1e-6, `rangée de tête à ${d.rangs[0].hauteur} mm`);
-  }
-});
-
-test("douze photos restent lisibles", () => {
-  const ratios = [P, V, P, P, V, P, P, V, P, P, V, P];
-  const d = dispositionPlanche(ratios, PAGE);
-  verifie(ratios, d);
-  assert.ok(d.rangs.every((g) => g.photos.every((p) => p.largeur >= 22)), "une vignette trop étroite");
-  assert.ok(d.rangs.every((g) => g.hauteur >= 32), `une rangée trop basse : ${d.rangs.map((g) => Math.round(g.hauteur)).join(", ")} mm`);
-});
-
-test("une photo seule, même très haute, tient dans la page", () => {
+test("une photo seule, même très haute, tient dans la page et la remplit", () => {
   const d = dispositionPlanche([9 / 16], PAGE);
   verifie([9 / 16], d);
+  assert.ok(Math.abs(d.hauteur - PAGE.hauteur) < 1e-6);
 });
 
 test("un format inconnu est traité comme un paysage", () => {
-  const d = dispositionPlanche([NaN, P], PAGE);
-  assert.equal(d.rangs.flatMap((g) => g.photos).length, 2);
+  assert.equal(dispositionPlanche([NaN, P], PAGE).rangs.flatMap((g) => g.photos).length, 2);
+});
+
+test("répartition sur plusieurs pages : toutes visibles, parts équilibrées, ordre gardé", () => {
+  const ratios = [P, V, P, P, V, P, P, V, P, P, V, P];
+  const groupes = repartirPhotos(ratios, PAGE);
+  assert.deepEqual(groupes.flat(), ratios.map((_, i) => i));
+  assert.ok(groupes.length >= 2);
+  const tailles = groupes.map((g) => g.length);
+  assert.ok(Math.max(...tailles) - Math.min(...tailles) <= 1, `parts ${tailles.join(" + ")}`);
+  for (const g of groupes) assert.equal(dispositionPlanche(g.map((i) => ratios[i]), PAGE).tropPetite, false);
+});
+
+test("peu de photos : une seule page", () => {
+  assert.deepEqual(repartirPhotos([P, V, P], PAGE), [[0, 1, 2]]);
+  assert.deepEqual(repartirPhotos([], PAGE), []);
 });
 
 test("les moyennes ignorent les jours non notés", () => {
@@ -121,14 +94,24 @@ test("la météo la plus fréquente en tête", () => {
   assert.ok(m[0].libelle.includes("Ensoleillé"));
 });
 
-test("une journée qui déborde partage ses photos, la principale sur la première planche", () => {
-  assert.deepEqual(partagerPhotos(["a", "b", "c", "d", "e"]), [["a", "b", "c"], ["d", "e"]]);
-  assert.deepEqual(partagerPhotos(["a", "b"]), [["a"], ["b"]]);
-});
-
 test("l'avancée dans l'étape", () => {
   const etape = { debut: "2026-09-28", fin: "2026-10-01" };
   assert.deepEqual(avanceeEtape("2026-09-28", etape), { rang: 1, total: 4, avancee: 0 });
   assert.deepEqual(avanceeEtape("2026-10-01", etape), { rang: 4, total: 4, avancee: 1 });
   assert.equal(avanceeEtape("2026-09-29", etape).rang, 2);
+});
+
+test("le sommaire : un intertitre par étape, des pages qui ne débordent pas", async () => {
+  const { decouperAgenda } = await import("../lib/livre.js");
+  const etapes = [{ n: 1, debut: "2026-09-01", fin: "2026-09-30" }, { n: 2, debut: "2026-10-01", fin: "2026-10-31" }];
+  const etapeDe = (d) => etapes.find((s) => d >= s.debut && d <= s.fin);
+  const posts = Array.from({ length: 50 }, (_, i) => ({ date: new Date(Date.UTC(2026, 8, 1 + i)).toISOString().slice(0, 10) }));
+  const pages = decouperAgenda(posts, etapeDe, { poids: 20, poidsEtape: 2 });
+  assert.deepEqual(pages.flat().filter((x) => x.type === "jour").map((x) => x.post.date), posts.map((p) => p.date));
+  for (const page of pages) {
+    const charge = page.reduce((s, x) => s + (x.type === "etape" ? 2 : 1), 0);
+    assert.ok(charge <= 20, `page de ${charge} lignes`);
+    assert.equal(page[0].type, "etape", "chaque page s'ouvre sur son étape");
+  }
+  assert.ok(pages.some((pg) => pg.some((x) => x.type === "etape" && x.etape.n === 2 && !x.suite)));
 });
