@@ -1549,3 +1549,12 @@ input, textarea, button, select { font-family: inherit; font-size: inherit; }
 .carte-poi { list-style: none; padding: 0; margin: 0; font-size: 13.5px; }
 .carte-poi li { padding: 5px 0; border-top: 1px solid var(--line); }
 .carte-poi span { color: var(--muted); font-size: 12px; margin-left: 4px; }
+
+/* Patchwork. */
+.patch-reglages { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+.patch-reglages select { width: auto; }
+.patch-case { font-size: 13.5px; color: var(--ink2); display: flex; gap: 6px; align-items: center; }
+.patch-etat { font-size: 13.5px; color: var(--ink2); margin: 10px 0 0; }
+.patch-apercu { width: 100%; margin-top: 14px; border-radius: 8px; box-shadow: 0 2px 14px rgba(0,0,0,0.15); }
+.patch-vignettes { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 3px; margin-top: 18px; }
+.patch-vignettes img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px; }
